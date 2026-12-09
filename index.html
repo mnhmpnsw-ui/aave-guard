@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AaveGuard · liquidation protection for Aave v3 on Gnosis and Polygon</title>
-<meta name="description" content="Opt-in liquidation protection for Aave v3 borrowers on Gnosis and Polygon. Deleverages you before liquidators do, for at most 0.5% of the debt repaid. Verified contract, one page, no server.">
+<title>AaveGuard · liquidation protection for Aave v3 on Gnosis, Polygon and Base</title>
+<meta name="description" content="Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. Deleverages you before liquidators do, for at most 0.5% of the debt repaid. Verified contract, one page, no server.">
 <style>
 :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--fg:#e8eaf0;--mute:#9aa3b2;--ok:#3ecf8e;--warn:#f5a524;--bad:#f0616d;--acc:#6ea8fe}
 @media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6eb;--fg:#15181e;--mute:#5d6675;--ok:#11875a;--warn:#a15c00;--bad:#c22f3c;--acc:#1f5fd6}}
@@ -26,8 +26,8 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
 <body>
 <main>
 <h1>AaveGuard</h1>
-<p class="mute">Opt-in liquidation protection for Aave v3 borrowers on Gnosis and Polygon.</p>
-<div class="row" style="margin-top:10px"><label for="net">Network</label><select id="net" style="background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit"><option value="gnosis">Gnosis</option><option value="polygon">Polygon</option></select></div>
+<p class="mute">Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. Open keepers: anyone can run the protection and earn half the fee.</p>
+<div class="row" style="margin-top:10px"><label for="net">Network</label><select id="net" style="background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit"><option value="gnosis">Gnosis</option><option value="polygon">Polygon</option><option value="base">Base</option></select></div>
 
 <div class="card">
   <h2>What it does</h2>
@@ -42,12 +42,19 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
     <li>Nothing happens to an address without a policy, or while its health is above its trigger.</li>
     <li>The collateral taken is capped by Aave's own oracle value of the debt repaid, plus at most your fee and slippage.</li>
     <li>The sale can only go to one of two swap routers fixed at deployment (ParaSwap Augustus v6.2, KyberSwap). It can never go to a token or to the pool.</li>
-    <li>After the protection your health must be at least your target, or the whole transaction reverts.</li>
-    <li>The fee is at most your fee setting (capped at 3% in code; this page sets 0.5%) of what was repaid, and only out of the surplus.</li>
+    <li>After the protection your health must be at least your target, and at most 10% above it, or the whole transaction reverts. A keeper cannot deleverage you more than you asked for to earn a bigger fee.</li>
+    <li>Only the Aave pool of this network, fixed at deployment. One protection at a time.</li>
+    <li>The fee is at most your fee setting (capped at 3% in code; this page sets 0.5%) of what was repaid, and only out of the surplus. Half goes to the keeper that protected you, half to the project.</li>
     <li>No owner functions, no upgrades, no pause. You turn it off at any time by setting the trigger to 0 (the button below).</li>
   </ul>
   <p>Contract on <span id="netName">Gnosis</span>: <a class="mono" id="cl" href="#" target="_blank" rel="noopener"></a>. Source verified on <a id="sf" href="#" target="_blank" rel="noopener">Sourcify</a>. The same code on every network.</p>
-  <p class="mute">Honest limits: the keeper is a single phone. If it is offline or a crash moves faster than one block, you can still be liquidated, so treat this as an extra layer, not a guarantee. Unaudited code; use amounts you can afford to lose. Not financial advice.</p>
+  <p class="mute">Honest limits: today one keeper runs (a phone). Anyone can add another (below). If every keeper is offline or a crash moves faster than one block, you can still be liquidated, so treat this as an extra layer, not a guarantee. Unaudited code; use amounts you can afford to lose. Not financial advice.</p>
+</div>
+
+<div class="card">
+  <h2>Run a keeper, earn half the fee</h2>
+  <p>Any address may call <span class="mono">protect(pool, user, job)</span> for a borrower whose health is under their trigger. The job says how much debt to repay (flash-borrowed), how much collateral to take, and a ParaSwap or KyberSwap route that sells it. The contract checks every bound above, so a bad job simply reverts. A good one pays the keeper half the fee in the debt token, in the same transaction.</p>
+  <p class="mute">Policies are the contract's <span class="mono">PolicySet</span> events; health is Aave's <span class="mono">getUserAccountData</span>. Source and a full worked example (sizes, route, the exact calldata): the repository linked below.</p>
 </div>
 
 <div class="card">
@@ -85,12 +92,15 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
 <script>
 "use strict";
 const NETS = {
-  gnosis: { name: "Gnosis", id: 100, guard: "0x339e21422b1ecf42534355607c3d9d0b59fa3914", pool: "0xb50201558b00496a145fe76f7424749556e326d8", from: 49700331, span: 20000,
+  gnosis: { name: "Gnosis", id: 100, guard: "0xb5cba7b66971ecd4c877b32e56e148430d4285d0", pool: "0xb50201558b00496a145fe76f7424749556e326d8", from: 49706090, span: 20000,
     rpcs: ["https://rpc.gnosischain.com", "https://gnosis-rpc.publicnode.com", "https://rpc.gnosis.gateway.fm"],
     add: { chainName: "Gnosis", nativeCurrency: { name: "xDAI", symbol: "XDAI", decimals: 18 }, blockExplorerUrls: ["https://gnosisscan.io"] }, explorer: "https://gnosis.blockscout.com/address/" },
-  polygon: { name: "Polygon", id: 137, guard: "0xdc7e5fc1bedef5ad03fda015eb162f27d305195d", pool: "0x794a61358d6845594f94dc1db02a252b5b4814ad", from: 98762807, span: 9000,
+  polygon: { name: "Polygon", id: 137, guard: "0x339e21422b1ecf42534355607c3d9d0b59fa3914", pool: "0x794a61358d6845594f94dc1db02a252b5b4814ad", from: 98764384, span: 9000,
     rpcs: ["https://polygon-bor-rpc.publicnode.com", "https://1rpc.io/matic", "https://polygon.drpc.org"],
     add: { chainName: "Polygon", nativeCurrency: { name: "POL", symbol: "POL", decimals: 18 }, blockExplorerUrls: ["https://polygonscan.com"] }, explorer: "https://polygonscan.com/address/" },
+  base: { name: "Base", id: 8453, guard: "0x55aae4999f9e1f03166d2e3144d02bf48c80d1c5", pool: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5", from: 68308432, span: 40000,
+    rpcs: ["https://base-rpc.publicnode.com", "https://1rpc.io/base", "https://mainnet.base.org"],
+    add: { chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, blockExplorerUrls: ["https://basescan.org"] }, explorer: "https://basescan.org/address/" },
 };
 const FEE_BPS = 50, SLIP_BPS = 100;
 let NET, GUARD, POOL, FROM_BLOCK, CHAIN, RPCS;
@@ -101,7 +111,7 @@ function setNet(n) {
   document.getElementById("sf").href = "https://repo.sourcify.dev/" + CHAIN + "/" + GUARD;
 }
 const T_POLICY = "0x10e9c83021a804602f46541569e90e72c4274d9b4c5b90b03097cfd5c14107e0";
-const T_PROTECTED = "0x22985ca7fcacb4a67c6d24db77a6437f8f9e6ba38af294a97343011e63bdb27c";
+const T_PROTECTED = "0x6784a8f89c238cd9a850d912472a9ff861bd9998564067846f261b402c1e99b2";   // v2: Protected(pool, user, keeper, …)
 const $ = id => document.getElementById(id);
 const log = s => { const l = $("log"); l.textContent = (l.textContent === "Ready." ? "" : l.textContent + "\n") + s; l.scrollTop = 1e9; };
 
