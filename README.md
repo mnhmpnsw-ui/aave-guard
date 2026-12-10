@@ -1,25 +1,29 @@
 # AaveGuard
 
-Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. **Open keepers:** anyone may run the protection, and the keeper earns half the fee.
+Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. **Sign up with wallet signatures only:** no transaction, no gas. **Open keepers:** anyone may run the protection, and the keeper earns half the fee.
 
 **Page:** https://mnhmpnsw-ui.github.io/aave-guard/ (add `?net=polygon` or `?net=base`, and `&address=0x…` for a read-only view of any position).
 
-**Contracts.** v2 is [`AaveGuard2.sol`](AaveGuard2.sol): the same code on all three networks, source verified on Sourcify with an exact match (solc 0.8.28, optimizer 200, viaIR, evm shanghai).
+**Contracts.** v3 is [`AaveGuard3.sol`](AaveGuard3.sol): the guard and the treasury, the same code on all three networks, source verified on Sourcify with an exact match (solc 0.8.28, optimizer 200, viaIR, evm shanghai).
 
-| Network | AaveGuard2 | Source |
+| Network | AaveGuard3 | SovTreasury |
 |---|---|---|
-| Gnosis | [`0xb5cba7b66971ecd4c877b32e56e148430d4285d0`](https://gnosis.blockscout.com/address/0xb5cba7b66971ecd4c877b32e56e148430d4285d0) | [Sourcify](https://repo.sourcify.dev/100/0xb5cba7b66971ecd4c877b32e56e148430d4285d0) |
-| Polygon | [`0x339e21422b1ecf42534355607c3d9d0b59fa3914`](https://polygonscan.com/address/0x339e21422b1ecf42534355607c3d9d0b59fa3914#code) | [Sourcify](https://repo.sourcify.dev/137/0x339e21422b1ecf42534355607c3d9d0b59fa3914) |
-| Base | [`0x55aae4999f9e1f03166d2e3144d02bf48c80d1c5`](https://basescan.org/address/0x55aae4999f9e1f03166d2e3144d02bf48c80d1c5#code) | [Sourcify](https://repo.sourcify.dev/8453/0x55aae4999f9e1f03166d2e3144d02bf48c80d1c5) |
+| Gnosis | [`0xaa6570b091d77ad4c8154dd5bb4ade733ebac098`](https://repo.sourcify.dev/100/0xaa6570b091d77ad4c8154dd5bb4ade733ebac098) | [`0x10b040a3e7358c767ba36cd0aeb94af965e3027c`](https://repo.sourcify.dev/100/0x10b040a3e7358c767ba36cd0aeb94af965e3027c) |
+| Polygon | [`0xb5cba7b66971ecd4c877b32e56e148430d4285d0`](https://repo.sourcify.dev/137/0xb5cba7b66971ecd4c877b32e56e148430d4285d0) | [`0xc2fa16a451bcb4b626e71054da823ff22b019dba`](https://repo.sourcify.dev/137/0xc2fa16a451bcb4b626e71054da823ff22b019dba) |
+| Base | [`0xd323471d27b1f5acba47dbccd0aeabc3c3db4acb`](https://repo.sourcify.dev/8453/0xd323471d27b1f5acba47dbccd0aeabc3c3db4acb) | [`0xdc7e5fc1bedef5ad03fda015eb162f27d305195d`](https://repo.sourcify.dev/8453/0xdc7e5fc1bedef5ad03fda015eb162f27d305195d) |
 
-v1 ([`AaveGuard.sol`](AaveGuard.sol)) allowed only one operator to protect. It is still deployed on Gnosis (`0x339e…3914`) and Polygon (`0xdc7e…195d`), but the page no longer uses it.
+Older versions stay deployed and keep working for anyone already signed up there; the page uses v3.
+- v2 ([`AaveGuard2.sol`](AaveGuard2.sol), open keepers, sign-up by transaction): Gnosis `0xb5cb…85d0`, Polygon `0x339e…3914`, Base `0x55aa…c1d5`.
+- v1 ([`AaveGuard.sol`](AaveGuard.sol), one operator): Gnosis `0x339e…3914`, Polygon `0xdc7e…195d`.
 
 ## How it works
 
-1. You choose a trigger and a target health factor, then sign two things:
-   - an approval of your collateral aToken to the guard;
-   - `setPolicy(pool, trigger, target, feeBps, slipBps)`.
-2. When your health falls under the trigger, the keeper calls `protect()`. That one transaction does all of this:
+1. You choose a trigger and a target health factor, then sign, in your wallet, with no transaction:
+   - your policy (EIP-712 `Policy(user, trigger, target, feeBps, slipBps, nonce, deadline)` for this guard on this network);
+   - a permit (EIP-2612) for each collateral aToken, to the guard, up to twice your balance.
+
+   The page checks both against the chain, then publishes them on Nostr (kind 30078, tag `aave-guard3`, d `aave-guard3:<chainId>:<you>`). Prefer transactions? `setPolicy` and `approve` still work.
+2. When your health falls under the trigger, a keeper calls `multicall([permitCollateral…, setPolicyBySig, protect])`, or just `protect()` once your policy is on chain. That one transaction does all of this:
    - flash-borrows your debt asset;
    - repays part of your debt;
    - takes back only the oracle-matching part of your collateral;
@@ -33,9 +37,12 @@ v1 ([`AaveGuard.sol`](AaveGuard.sol)) allowed only one operator to protect. It i
 - Swaps go only to the two routers fixed at deployment.
 - Health after ≥ target, and ≤ target × 1.10, so a keeper cannot over-repay to inflate its fee.
 - Only the network's Aave pool, fixed at deployment; one protection at a time.
-- Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper, half to the beneficiary. The cap in code is 3%; the page uses 0.5%.
-- There are no owner functions, no upgrades and no pause.
-- `setPolicy(pool, 0, 0, 0, 0)` turns protection off.
+- Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper, half to the treasury. The cap in code is 3%; the page uses 0.5%.
+- A policy signature works once (a per-borrower nonce), only for this guard on this network, and only until its deadline. Changing any field breaks it.
+- The keeper slot: anyone may `bid(epoch)` for an hour (epoch = unix time / 3600). While a borrower is in the upper half of the band under their trigger, only that hour's holder may protect them; below the halfway line between 1 and the trigger, anyone may. A new bid beats the last by at least 5%; an outbid keeper pulls its coins back with `refund()`; after the hour, `claim(epoch)` sends the winning bid to the treasury.
+- The treasury: anyone may call `sweep(asset)` to supply its balance to Aave for the treasury; only its fixed owner may withdraw, and only to itself.
+- There are no owner functions on the guard, no upgrades and no pause.
+- Off: `multicall([setPolicy(pool, 0, 0, 0, 0), bumpNonce()])` turns the policy off and voids every signed sign-up not yet used (the page's off button).
 
 ## Limits
 
@@ -54,5 +61,12 @@ On 9 Dec 2026, v2 was run against real chain state on all three networks before 
 - The keeper and the beneficiary each received half the 0.5% fee.
 - On Gnosis the borrower's cost was $0.18, against $1.48 for a liquidation of the same position.
 - Six attacks were refused: over-taking collateral, a fake router, a healthy borrower, an unreachable target, over-repaying and a fake pool.
+
+On 10 Dec 2026, v3 was run against real chain state on all three networks before deployment (`prove-guard3.mjs`, test contracts in `AaveGuard3Test.sol`), with a borrower that only signed and never sent a transaction:
+- A keeper holding the hour's slot took health 1.30 → 1.906 (Gnosis), 1.905 (Polygon), 1.904 (Base). A keeper without the slot was refused inside the band; on Base at health 1.20, below the open line, it protected.
+- Keeper and treasury each received half the 0.5% fee; the treasury put its half into Aave in the same run.
+- On Gnosis the borrower's cost was $0.18, against $1.48 for a liquidation of the same position.
+- Refused: policy fields changed after signing, a policy signed by another key, an expired signature, the same signatures twice, no permit, over-taking collateral, a fake router, over-repaying, a fake pool, claiming a slot before its hour ended, a stranger withdrawing the treasury.
+- The page's own code, run with a wallet holding the test key, produced the Nostr sign-up that drove the same protection.
 
 License: MIT.
