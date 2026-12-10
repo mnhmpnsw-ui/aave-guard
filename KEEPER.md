@@ -4,7 +4,7 @@ A keeper watches borrowers who opted in. When one falls under their trigger, it 
 
 **1. Find policies.** Two sources:
 - on chain: the guard's `PolicySet(pool, user, trigger, target, feeBps, slipBps)` events from its deployment block (a trigger of 0 means off);
-- signed, not yet on chain: Nostr events of kind 30078 tagged `aave-guard3` (relays nos.lol, relay.primal.net, relay.snort.social, offchain.pub). The content is JSON: `{v: 3, chain, guard, user, policy: {trigger, target, fee, slip, nonce, deadline, v, r, s}, permits: [{asset, value, deadline, v, r, s}]}`. Anyone can publish anything, so check it on chain: `eth_call` the guard's `multicall([setPolicyBySig(...)])` and each aToken's `permit(...)`. If either reverts (wrong key, used nonce, expired), ignore it.
+- signed, not yet on chain: Nostr events of kind 30078 tagged `aave-guard4` (v3 sign-ups: `aave-guard3`) (relays nos.lol, relay.primal.net, relay.snort.social, offchain.pub). The content is JSON: `{v: 4, chain, guard, user, policy: {trigger, target, fee, slip, referrer, nonce, deadline, v, r, s}, permits: [{asset, value, deadline, v, r, s}]}`. Anyone can publish anything, so check it on chain: `eth_call` the guard's `multicall([setPolicyBySig(...)])` and each aToken's `permit(...)`. If either reverts (wrong key, used nonce, expired), ignore it.
 
 **2. Watch health.** Call `getUserAccountData(user)` on the pool. Its sixth word is the health factor (1e18). Act when the health is below `trigger`.
 
@@ -23,7 +23,7 @@ take     = (repay + 0.05% flash premium) in collateral units at the oracle price
 protect(pool, user, (collateral, debt, repay, take, router, swapData))
 ```
 
-For a signed sign-up, wrap it: `multicall([permitCollateral(asset, user, value, deadline, v, r, s)…, setPolicyBySig(user, trigger, target, fee, slip, deadline, v, r, s), protect(...)])`.
+For a signed sign-up, wrap it: `multicall([permitCollateral(asset, user, value, deadline, v, r, s)…, setPolicyBySig(user, trigger, target, fee, slip, referrer, deadline, v, r, s), protect(...)])`.
 
 **The slot.** If `slots(epoch())` has a holder that is not you, and the borrower's health is at or above `1 + (trigger − 1) / 2`, the guard refuses you ("slot"); wait until they fall under that line, or buy the next hour with `bid(epoch)`.
 
