@@ -1,18 +1,21 @@
 # AaveGuard
 
-Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. **Sign up with wallet signatures only:** no transaction, no gas. **Open keepers:** anyone may run the protection, and the keeper earns half the fee.
+Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. **Sign up with wallet signatures only:** no transaction, no gas. **Open keepers:** anyone may run the protection, and the keeper earns half the fee. **Referrals:** whoever brings a borrower earns a quarter of that borrower's fees, for good (open the page with `?ref=0x…your address`).
 
 **Page:** https://mnhmpnsw-ui.github.io/aave-guard/ (add `?net=polygon` or `?net=base`, and `&address=0x…` for a read-only view of any position).
 
-**Contracts.** v3 is [`AaveGuard3.sol`](AaveGuard3.sol): the guard and the treasury, the same code on all three networks, source verified on Sourcify with an exact match (solc 0.8.28, optimizer 200, viaIR, evm shanghai).
+**Contracts.** v4 is [`AaveGuard4.sol`](AaveGuard4.sol): v3 plus a referral share, the same code on all three networks, source verified on Sourcify with an exact match (solc 0.8.28, optimizer 200, viaIR, evm cancun). It uses the v3 treasury ([`AaveGuard3.sol`](AaveGuard3.sol) has its source).
 
-| Network | AaveGuard3 | SovTreasury |
+| Network | AaveGuard4 | SovTreasury |
 |---|---|---|
-| Gnosis | [`0xaa6570b091d77ad4c8154dd5bb4ade733ebac098`](https://repo.sourcify.dev/100/0xaa6570b091d77ad4c8154dd5bb4ade733ebac098) | [`0x10b040a3e7358c767ba36cd0aeb94af965e3027c`](https://repo.sourcify.dev/100/0x10b040a3e7358c767ba36cd0aeb94af965e3027c) |
-| Polygon | [`0xb5cba7b66971ecd4c877b32e56e148430d4285d0`](https://repo.sourcify.dev/137/0xb5cba7b66971ecd4c877b32e56e148430d4285d0) | [`0xc2fa16a451bcb4b626e71054da823ff22b019dba`](https://repo.sourcify.dev/137/0xc2fa16a451bcb4b626e71054da823ff22b019dba) |
-| Base | [`0xd323471d27b1f5acba47dbccd0aeabc3c3db4acb`](https://repo.sourcify.dev/8453/0xd323471d27b1f5acba47dbccd0aeabc3c3db4acb) | [`0xdc7e5fc1bedef5ad03fda015eb162f27d305195d`](https://repo.sourcify.dev/8453/0xdc7e5fc1bedef5ad03fda015eb162f27d305195d) |
+| Gnosis | [`0x87185d628b0e0565c8b621d665277a34606509c8`](https://repo.sourcify.dev/100/0x87185d628b0e0565c8b621d665277a34606509c8) | [`0x10b040a3e7358c767ba36cd0aeb94af965e3027c`](https://repo.sourcify.dev/100/0x10b040a3e7358c767ba36cd0aeb94af965e3027c) |
+| Polygon | [`0xaa6570b091d77ad4c8154dd5bb4ade733ebac098`](https://repo.sourcify.dev/137/0xaa6570b091d77ad4c8154dd5bb4ade733ebac098) | [`0xc2fa16a451bcb4b626e71054da823ff22b019dba`](https://repo.sourcify.dev/137/0xc2fa16a451bcb4b626e71054da823ff22b019dba) |
+| Base | [`0x339e21422b1ecf42534355607c3d9d0b59fa3914`](https://repo.sourcify.dev/8453/0x339e21422b1ecf42534355607c3d9d0b59fa3914) | [`0xdc7e5fc1bedef5ad03fda015eb162f27d305195d`](https://repo.sourcify.dev/8453/0xdc7e5fc1bedef5ad03fda015eb162f27d305195d) |
 
-Older versions stay deployed and keep working for anyone already signed up there; the page uses v3.
+**Referral share (v4).** The borrower's signed policy (EIP-712, domain "AaveGuard" version "4") names a referrer. The contract keeps the first one for good, never the borrower themselves, and a keeper cannot change it without breaking the signature. Of each fee: half to the keeper, a quarter held for the referrer (`referralOwed(referrer, token)`, taken with `claimReferral(token, to)`), the rest to the treasury; with no referrer the treasury takes half. Sign-ups are published on Nostr with tag `aave-guard4`.
+
+Older versions stay deployed and keep working for anyone already signed up there; the page uses v4.
+- v3 ([`AaveGuard3.sol`](AaveGuard3.sol), signed sign-up, keeper slots, treasury): Gnosis `0xaa65…c098`, Polygon `0xb5cb…85d0`, Base `0xd323…4acb`.
 - v2 ([`AaveGuard2.sol`](AaveGuard2.sol), open keepers, sign-up by transaction): Gnosis `0xb5cb…85d0`, Polygon `0x339e…3914`, Base `0x55aa…c1d5`.
 - v1 ([`AaveGuard.sol`](AaveGuard.sol), one operator): Gnosis `0x339e…3914`, Polygon `0xdc7e…195d`.
 
@@ -22,7 +25,7 @@ Older versions stay deployed and keep working for anyone already signed up there
    - your policy (EIP-712 `Policy(user, trigger, target, feeBps, slipBps, nonce, deadline)` for this guard on this network);
    - a permit (EIP-2612) for each collateral aToken, to the guard, up to twice your balance.
 
-   The page checks both against the chain, then publishes them on Nostr (kind 30078, tag `aave-guard3`, d `aave-guard3:<chainId>:<you>`). Prefer transactions? `setPolicy` and `approve` still work.
+   The page checks both against the chain, then publishes them on Nostr (kind 30078, tag `aave-guard4`, d `aave-guard4:<chainId>:<you>`). Prefer transactions? `setPolicy` and `approve` still work.
 2. When your health falls under the trigger, a keeper calls `multicall([permitCollateral…, setPolicyBySig, protect])`, or just `protect()` once your policy is on chain. That one transaction does all of this:
    - flash-borrows your debt asset;
    - repays part of your debt;
