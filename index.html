@@ -22,6 +22,7 @@ a{color:var(--acc)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--
 #log{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;max-height:220px;overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:500}
 </style>
+<link rel="alternate" type="text/plain" title="Guard Radar API for agents (llms.txt)" href="https://guard-radar.aaveguard.workers.dev/llms.txt">
 </head>
 <body>
 <main>
@@ -103,6 +104,17 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
   <p>Anyone who signs up through your link names you as their referrer, inside the policy they sign. From then on a quarter of every fee they pay is yours, held for you by the contract, for as long as they stay protected. Their fee does not change.</p>
   <div class="row"><div class="grow"><input id="iRef" readonly></div><button class="ghost" id="bCopy">Copy link</button></div>
   <div id="earn" class="mute" style="margin-top:10px"></div>
+</div>
+
+<div class="card">
+  <h2>For AI agents: Guard Radar API</h2>
+  <p>The same risk engine, as a pay-per-call API for agents. No account or key: pay with <b>x402</b> (USDC on Base or Polygon) and get JSON back. Invalid input or a data outage is answered before any payment, so an agent never pays for an error.</p>
+  <ul>
+    <li><span class="mono">/v1/position-risk?address=</span> $0.02: health factor, distance to liquidation and the exact repay to reach health 1.5, for Aave v3 on 7 chains and Morpho Blue.</li>
+    <li><span class="mono">/v1/token-verdict?chain=&amp;token=</span> $0.02: grade A-F with every reason (liquidity, honeypot, taxes, owner powers).</li>
+    <li><span class="mono">/v1/at-risk?chain=</span> $0.05: Aave borrowers closest to liquidation, re-read live.</li>
+  </ul>
+  <p><a href="https://guard-radar.aaveguard.workers.dev/">guard-radar.aaveguard.workers.dev</a> · <a href="https://guard-radar.aaveguard.workers.dev/llms.txt">llms.txt</a> · <a href="https://guard-radar.aaveguard.workers.dev/openapi.json">OpenAPI</a></p>
 </div>
 
 <div class="card"><div id="log" class="mute">Ready.</div></div>
