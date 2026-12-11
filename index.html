@@ -310,6 +310,8 @@ async function connect() {
 async function send(to, data, what) {
   if (parseInt(await wallet.request({ method: "eth_chainId" }), 16) !== CHAIN) throw new Error("switch your wallet to " + NET.name + " first");
   log(what + ": confirm in your wallet…");
+  // Base Builder Code bc_iet4bytv as an ERC-8021 suffix: contracts ignore trailing calldata; Base indexers attribute the tx.
+  if (CHAIN === 8453) data = data + "62635f69657434627974760b0080218021802180218021802180218021";
   const tx = await wallet.request({ method: "eth_sendTransaction", params: [{ from: me, to, data }] });
   log(what + ": sent " + tx);
   for (let i = 0; i < 60; i++) {
