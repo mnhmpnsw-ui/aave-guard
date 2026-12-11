@@ -70,6 +70,14 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
   </div>
 </div>
 
+<div class="card" id="riskCard" hidden>
+  <h2>At risk now</h2>
+  <p class="mute" id="riskNote"></p>
+  <div class="grid" id="riskStats"></div>
+  <p class="mute" style="margin-top:10px">Closest to liquidation (excluding correlated eMode loops, which sit near 1.0 by design). Tap one to view it read-only; if it is yours, connect and turn on protection.</p>
+  <div id="riskRows" class="mono" style="font-size:13px;line-height:1.9"></div>
+</div>
+
 <div class="card">
   <h2>Your position</h2>
   <div class="row">
@@ -437,6 +445,17 @@ document.getElementById("net").onchange = ev => {
 const q = qs.get("address");
 if (q && /^0x[0-9a-fA-F]{40}$/.test(q)) { $("iView").value = q; position(q.toLowerCase()).catch(e => log("Read: " + e.message)); }
 stats();
+// At risk now: a snapshot made by atrisk.mjs from public chain data (Borrow events + getUserAccountData), served with this page.
+fetch("atrisk.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !j.chains) return;
+  const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
+  const age = Math.round((Date.now() - Date.parse(j.at)) / 60000);
+  $("riskNote").textContent = "Aave v3 borrowers with health below " + j.maxHf + ", snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
+  $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + c.plain + '</b><span>' + c.chain + ': positions at risk, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
+  const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
+  $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + r.chain + '&address=' + r.full + '">' + r.u + '</a> · ' + r.chain + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
+  $("riskCard").hidden = false;
+}).catch(() => {});
 </script>
 </body>
 </html>
