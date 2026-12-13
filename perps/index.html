@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://esm.sh; style-src 'unsafe-inline'; connect-src https://*.hyperliquid.xyz https://*.hyperliquid-testnet.xyz; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perps</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px system-ui,sans-serif;max-width:420px;margin:auto;padding:16px}
+select,input,button{font:inherit;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+#log{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Perps <small id="net"></small></h1>
+<p>Orders go to Hyperliquid. This page adds a <b>0.05% fee</b> per order (opening and closing), on top of the exchange’s fees. Leveraged trading can lose all your margin.</p>
+<button id="connect" disabled>Connect wallet</button>
+<select id="coin" aria-label="Market"></select>
+<input id="usd" type="number" min="11" value="11" aria-label="Size in USD">
+<select id="lev" aria-label="Leverage"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option><option value="5">5x</option></select>
+<button id="long" disabled>Long</button>
+<button id="short" disabled>Short</button>
+<p id="balance"></p>
+<div id="positions"></div>
+<p id="log" role="status">Loading… If this stays, the libraries did not load.</p>
+<script type="module">
+import * as hl from 'https://esm.sh/@nktkas/hyperliquid@0.33.3';
+import { createWalletClient, custom } from 'https://esm.sh/viem@2.21.0';
+import { generatePrivateKey, privateKeyToAccount } from 'https://esm.sh/viem@2.21.0/accounts';
+
+// Owner: your public address. It receives the fee. Never put a private key here.
+// It needs 100+ USDC of perps account value and the "standard" account mode.
+const BUILDER = '';
+const FEE = 50; // tenths of a basis point = 0.05%
+const SLIP = 0.005;
+
+const mainnet = new URLSearchParams(location.search).get('net') === 'mainnet';
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $('log').textContent = t; };
+const transport = new hl.HttpTransport({ isTestnet: !mainnet });
+const info = new hl.InfoClient({ transport });
+const builder = /^0x[0-9a-fA-F]{40}$/.test(BUILDER) ? { b: BUILDER.toLowerCase(), f: FEE } : undefined;
+let user, agent, busy = false, universe = [];
+$('net').textContent = mainnet ? 'MAINNET' : 'testnet';
+
+function lock(on) {
+  busy = on;
+  document.querySelectorAll('button').forEach((b) => { b.disabled = on; });
+  $('connect').disabled = on || !!agent;
+  $('long').disabled = $('short').disabled = on || !agent;
+}
+
+async function run(fn) {
+  if (busy) return;
+  lock(true);
+  try { await fn(); } catch (e) { say(e.shortMessage || e.message); }
+  lock(false);
+}
+
+function price(p, szDecimals) {
+  if (p >= 100000) return String(Math.round(p));
+  return String(Number(Number(p.toPrecision(5)).toFixed(6 - szDecimals)));
+}
+
+async function midOf(asset) {
+  return Number((await info.allMids())[universe[asset].name]);
+}
+
+async function send(asset, buy, size, reduceOnly) {
+  const p = price((await midOf(asset)) * (buy ? 1 + SLIP : 1 - SLIP), universe[asset].szDecimals);
+  let res;
+  try {
+    res = await agent.order({
+      orders: [{ a: asset, b: buy, p, s: size, r: reduceOnly, t: { limit: { tif: 'Ioc' } } }],
+      grouping: 'na',
+      ...(builder && { builder }),
+    });
+  } catch (e) {
+    // A timeout does not prove the order failed.
+    throw new Error(`${e.message}\nCheck your positions before trying again.`);
+  }
+  const fill = res.response.data.statuses[0]?.filled;
+  const result = fill ? `Filled ${fill.totalSz} of ${size} at ${fill.avgPx}.` : 'Order sent, no fill reported.';
+  say(result);
+  await positions().catch(() => say(`${result}\nCould not refresh positions.`));
+}
+
+async function positions() {
+  const state = await info.clearinghouseState({ user });
+  $('balance').textContent = `Perps balance available: ${state.withdrawable} USDC`;
+  $('positions').replaceChildren(...state.assetPositions.map(({ position: p }) => {
+    const button = document.createElement('button');
+    button.textContent = `Close ${p.coin} ${p.szi} (PnL ${p.unrealizedPnl}, liquidation ${p.liquidationPx ?? 'none'})`;
+    button.disabled = busy;
+    button.onclick = () => run(() => send(universe.findIndex((u) => u.name === p.coin), Number(p.szi) < 0, p.szi.replace('-', ''), true));
+    return button;
+  }));
+}
+
+$('connect').onclick = () => run(async () => {
+  if (!window.ethereum) throw new Error('No wallet found in this browser.');
+  if (mainnet && !builder) throw new Error('Mainnet is off: the builder address is not set.');
+  [user] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+  const wallet = createWalletClient({ account: user, transport: custom(window.ethereum) });
+  const main = new hl.ExchangeClient({ transport, wallet });
+  if (builder && (await info.maxBuilderFee({ user, builder: builder.b })) < FEE) {
+    await main.approveBuilderFee({ builder: builder.b, maxFeeRate: '0.05%' });
+  }
+  // New key every session, held in memory only. It can trade but cannot withdraw.
+  const signer = privateKeyToAccount(generatePrivateKey());
+  await main.approveAgent({ agentAddress: signer.address, agentName: 'perps-web' });
+  agent = new hl.ExchangeClient({ transport, wallet: signer });
+  window.ethereum.on?.('accountsChanged', () => location.reload());
+  setInterval(() => { if (!busy) positions().catch(() => {}); }, 10000);
+  say('Connected.');
+  await positions();
+});
+
+for (const [id, buy] of [['long', true], ['short', false]]) {
+  $(id).onclick = () => run(async () => {
+    const asset = Number($('coin').value);
+    const { name, szDecimals } = universe[asset];
+    const leverage = Number($('lev').value);
+    const mid = await midOf(asset);
+    const step = 10 ** szDecimals;
+    const size = Math.floor((Number($('usd').value) / mid) * step) / step;
+    if (!(size * mid * (1 - SLIP) >= 10)) throw new Error('Too small: the order must be worth at least $10 after rounding.');
+    const fee = builder ? (size * mid * FEE / 100000).toFixed(4) : '0';
+    if (!confirm(`${buy ? 'Long' : 'Short'} ${size} ${name} at about ${mid} (up to ${SLIP * 100}% worse), ${leverage}x, page fee about $${fee}, on ${mainnet ? 'MAINNET' : 'testnet'}?`)) return;
+    await agent.updateLeverage({ asset, isCross: false, leverage });
+    await send(asset, buy, String(size), false);
+  });
+}
+
+run(async () => {
+  universe = (await info.meta()).universe;
+  universe.forEach((u, i) => { if (!u.isDelisted) $('coin').add(new Option(u.name, i)); });
+  say('');
+});
+</script>
+</body>
+</html>
