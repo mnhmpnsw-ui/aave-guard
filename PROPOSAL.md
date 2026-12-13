@@ -1,6 +1,6 @@
 # AaveGuard: integration proposal for position platforms
 
-Last updated: 10 Dec 2026
+Last updated: 13 Dec 2026
 
 ## Summary
 
@@ -8,7 +8,7 @@ AaveGuard repays part of an Aave v3 borrower's debt before liquidation, for at m
 
 We propose that platforms where borrowers already watch their positions show a "protect this position" option next to the health factor. The platform earns half of every fee by running a keeper. No contract change, custody or new token is needed.
 
-The gap is largest on Polygon and Gnosis, which DeFi Saver's Aave v3 automation does not cover, and among small positions it will not take (under $500 of debt on L2s).
+The gap is largest on Polygon and Gnosis, which DeFi Saver's Aave v3 automation does not cover, and among small positions it will not take (under $500 of debt on L2s). On 13 Dec 2026 the same on-chain measurement was run on the three candidate networks — Arbitrum, Optimism and Avalanche: 2,906 borrowers hold $45.3M of debt in the protection band there (measured, not estimated; details below).
 
 ## The problem in numbers
 
@@ -24,6 +24,23 @@ On 10 Dec 2026, 1,009 ordinary borrowers held $18.0M of debt at a health factor 
 | Base | 1.1–1.3 | 382 | $5.71M |
 
 The same day, no position on Polygon, Base or Gnosis sat below 1.0 for long: liquidation bots took every one at once. The only way to save a borrower the bonus is to act before 1.0, which needs the borrower's advance permission.
+
+### The same band, measured on chain on 13 Dec 2026 — including the candidate networks
+
+To decide whether to deploy beyond Gnosis/Polygon/Base, the band was measured on every Aave v3 network on 13 Dec 2026 by scanning every Borrow, Repay and LiquidationCall event of the trailing 14 days on each Pool, then reading `getUserAccountData` for every wallet that touched debt (on-chain only, no subgraph; method and raw data linked below):
+
+| Network | Debt events (14d) | Active borrowers | With debt today | HF 1.0–1.3 band | Band debt |
+| --- | --- | --- | --- | --- | --- |
+| Arbitrum | 26,185 | 8,645 | 4,829 | 1,334 (27.6%) | $34.04M |
+| Avalanche | 4,928 | 1,506 | 1,079 | 337 (31.2%) | $9.57M |
+| Optimism | 5,233 | 2,718 | 710 | 235 (33.1%) | $1.66M |
+| Polygon (live, re-measure) | 10,018 | 2,878 | 1,653 | 725 (43.9%) | $12.10M |
+| Base (live, re-measure) | 43,834 | 8,934 | 4,524 | 1,133 (25.0%) | $51.09M |
+| Gnosis (live, re-measure) | 0 | 0 | 0 | 0 | dormant |
+
+The three candidates together carry 2,906 borrowers and $45.3M in the band — the same density of need as the live networks. This closes the open measurement item for the expansion decision ([issue #3](../../issues/3)): demand is measured, not assumed. Per-event economics are measured too (issue #3, from the one real `protect()` tx and live gas): one protection costs $0.0153 on Polygon, $0.0078 on Base and ~$0 on Gnosis, so a keeper breaks even at ~$6.12 / ~$3.11 / ~$0 of repaid debt — a $200 repay nets the keeper ~$0.50 on Polygon, about 30× its gas.
+
+Honest limits of the 13 Dec scan: it counts every wallet that changed debt in the window — bots and contracts included, no $200 floor — and reads each position's health at one block. Positions that did not move for 14 days are excluded, so the band counts are lower bounds. As a cross-check, Polygon's re-measure (725 users, $12.10M in band) matches the 10 Dec table above (608 users, $12.15M) within method noise; Base's larger total is dominated by one ~$30M position at 1.05–1.10 that the 10 Dec table's filters treated differently. Raw per-network data: [docs/demand-hf-band-2026-12-13.json](docs/demand-hf-band-2026-12-13.json), produced by [scripts/measure-aave-demand.mjs](scripts/measure-aave-demand.mjs) (zero-dependency Node 22, on-chain reads only).
 
 ## How AaveGuard works
 

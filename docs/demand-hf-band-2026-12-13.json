@@ -1,0 +1,467 @@
+{
+ "measuredAt": "2026-12-13T16:50:32.649Z",
+ "results": [
+  {
+   "net": "gnosis",
+   "candidate": false,
+   "chainId": 100,
+   "block": 49770122,
+   "secPerBlock": 5.08,
+   "days": 14,
+   "topReserves": [
+    {
+     "symbol": "",
+     "asset": "0xcb444e90d8198415266c6a2724b7900fb12fc56e",
+     "debtUsd": 10380270
+    },
+    {
+     "symbol": "",
+     "asset": "0x2a22f9c3b484c3629090feed35f17ff8f88f76f0",
+     "debtUsd": 1183591
+    },
+    {
+     "symbol": "",
+     "asset": "0x6a023ccd1ff6f2045c3309768ead9e68f978f6e1",
+     "debtUsd": 439676
+    },
+    {
+     "symbol": "",
+     "asset": "0xe91d153e0b41518a2ce8dd3d7944fa863463a97d",
+     "debtUsd": 359654
+    },
+    {
+     "symbol": "",
+     "asset": "0x9c58bacc331c9aa871afd802db6379a98e80cedb",
+     "debtUsd": 222672
+    }
+   ],
+   "events": 0,
+   "gaps": 0,
+   "users": 0,
+   "withDebt": 0,
+   "noDebt": 0,
+   "buckets": {
+    "lt1": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.00-1.05": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.05-1.10": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.10-1.15": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.15-1.20": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.20-1.25": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.25-1.30": {
+     "n": 0,
+     "debt": 0
+    },
+    "ge1.30": {
+     "n": 0,
+     "debt": 0
+    }
+   },
+   "bandDebtUsd": 0,
+   "bandUsers": 0,
+   "anchor": "no band user found"
+  },
+  {
+   "net": "polygon",
+   "candidate": false,
+   "chainId": 137,
+   "block": 98982194,
+   "secPerBlock": 1.5,
+   "days": 14,
+   "topReserves": [
+    {
+     "symbol": "?",
+     "asset": "0xc2132d05d31c914a87c6611c10748aeb04b58e8f",
+     "debtUsd": 14085793
+    },
+    {
+     "symbol": "?",
+     "asset": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 12113381
+    },
+    {
+     "symbol": "?",
+     "asset": "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debtUsd": 4658938
+    },
+    {
+     "symbol": "?",
+     "asset": "0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
+     "debtUsd": 1781227
+    },
+    {
+     "symbol": "?",
+     "asset": "0x1bfd67037b42cf73acf2047067bd4f2c47d9bfd6",
+     "debtUsd": 1713427
+    }
+   ],
+   "events": 10018,
+   "gaps": 0,
+   "users": 2878,
+   "withDebt": 1653,
+   "noDebt": 865,
+   "buckets": {
+    "lt1": {
+     "n": 41,
+     "debt": 2.130000000000001
+    },
+    "1.00-1.05": {
+     "n": 12,
+     "debt": 125535
+    },
+    "1.05-1.10": {
+     "n": 56,
+     "debt": 488282.1299999999
+    },
+    "1.10-1.15": {
+     "n": 91,
+     "debt": 1207153.49
+    },
+    "1.15-1.20": {
+     "n": 186,
+     "debt": 3794422.78
+    },
+    "1.20-1.25": {
+     "n": 214,
+     "debt": 4796480.42
+    },
+    "1.25-1.30": {
+     "n": 166,
+     "debt": 1686830.41
+    },
+    "ge1.30": {
+     "n": 887,
+     "debt": 4369658.769999995
+    }
+   },
+   "bandDebtUsd": 12098704.229999986,
+   "bandUsers": 725,
+   "anchor": "OK (batch decode == direct call)"
+  },
+  {
+   "net": "avalanche",
+   "candidate": true,
+   "chainId": 43114,
+   "block": 103020337,
+   "secPerBlock": 1.004,
+   "days": 14,
+   "topReserves": [
+    {
+     "symbol": "?",
+     "asset": "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e",
+     "debtUsd": 43137721
+    },
+    {
+     "symbol": "?",
+     "asset": "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7",
+     "debtUsd": 26742370
+    },
+    {
+     "symbol": "?",
+     "asset": "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7",
+     "debtUsd": 17563677
+    },
+    {
+     "symbol": "?",
+     "asset": "0x49d5c2bdffac6ce2bfdb6640f4f80f226bc10bab",
+     "debtUsd": 2164821
+    },
+    {
+     "symbol": "?",
+     "asset": "0xd586e7f844cea2f87f50152665bcbc2c279d8d70",
+     "debtUsd": 1602096
+    }
+   ],
+   "events": 4928,
+   "gaps": 0,
+   "users": 1506,
+   "withDebt": 1079,
+   "noDebt": 427,
+   "buckets": {
+    "lt1": {
+     "n": 0,
+     "debt": 0
+    },
+    "1.00-1.05": {
+     "n": 13,
+     "debt": 2804870.36
+    },
+    "1.05-1.10": {
+     "n": 18,
+     "debt": 472110.89
+    },
+    "1.10-1.15": {
+     "n": 28,
+     "debt": 1171115.9100000001
+    },
+    "1.15-1.20": {
+     "n": 86,
+     "debt": 2996103.6000000006
+    },
+    "1.20-1.25": {
+     "n": 97,
+     "debt": 1339628.9400000006
+    },
+    "1.25-1.30": {
+     "n": 95,
+     "debt": 786791.58
+    },
+    "ge1.30": {
+     "n": 742,
+     "debt": 35870015.600000024
+    }
+   },
+   "bandDebtUsd": 9570621.279999994,
+   "bandUsers": 337,
+   "anchor": "OK (batch decode == direct call)"
+  },
+  {
+   "net": "optimism",
+   "candidate": true,
+   "chainId": 10,
+   "block": 160790493,
+   "secPerBlock": 2,
+   "days": 14,
+   "topReserves": [
+    {
+     "symbol": "?",
+     "asset": "0x4200000000000000000000000000000000000006",
+     "debtUsd": 9988217
+    },
+    {
+     "symbol": "?",
+     "asset": "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+     "debtUsd": 6572386
+    },
+    {
+     "symbol": "?",
+     "asset": "0x94b008aa00579c1307b0ef2c499ad98a8ce58e58",
+     "debtUsd": 2262620
+    },
+    {
+     "symbol": "?",
+     "asset": "0x68f180fcce6836688e9084f035309e29bf0a2095",
+     "debtUsd": 510449
+    },
+    {
+     "symbol": "?",
+     "asset": "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1",
+     "debtUsd": 317419
+    }
+   ],
+   "events": 5233,
+   "gaps": 0,
+   "users": 2718,
+   "withDebt": 710,
+   "noDebt": 2008,
+   "buckets": {
+    "lt1": {
+     "n": 1,
+     "debt": 0.07
+    },
+    "1.00-1.05": {
+     "n": 3,
+     "debt": 202291.63999999998
+    },
+    "1.05-1.10": {
+     "n": 5,
+     "debt": 6105.52
+    },
+    "1.10-1.15": {
+     "n": 18,
+     "debt": 256441.87999999998
+    },
+    "1.15-1.20": {
+     "n": 57,
+     "debt": 227186.8
+    },
+    "1.20-1.25": {
+     "n": 83,
+     "debt": 515178.29000000004
+    },
+    "1.25-1.30": {
+     "n": 69,
+     "debt": 449812.58999999997
+    },
+    "ge1.30": {
+     "n": 474,
+     "debt": 3315695.619999996
+    }
+   },
+   "bandDebtUsd": 1657016.720000001,
+   "bandUsers": 235,
+   "anchor": "OK (batch decode == direct call)"
+  },
+  {
+   "net": "arbitrum",
+   "candidate": true,
+   "chainId": 42161,
+   "block": 532998691,
+   "secPerBlock": 0.298,
+   "days": 14,
+   "topReserves": [
+    {
+     "symbol": "?",
+     "asset": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+     "debtUsd": 124854338
+    },
+    {
+     "symbol": "?",
+     "asset": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+     "debtUsd": 83110757
+    },
+    {
+     "symbol": "?",
+     "asset": "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+     "debtUsd": 31844138
+    },
+    {
+     "symbol": "?",
+     "asset": "0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f",
+     "debtUsd": 5328536
+    },
+    {
+     "symbol": "?",
+     "asset": "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1",
+     "debtUsd": 1708729
+    }
+   ],
+   "events": 26185,
+   "gaps": 0,
+   "users": 8645,
+   "withDebt": 4829,
+   "noDebt": 2736,
+   "buckets": {
+    "lt1": {
+     "n": 50,
+     "debt": 2.020000000000001
+    },
+    "1.00-1.05": {
+     "n": 21,
+     "debt": 2653707.5699999994
+    },
+    "1.05-1.10": {
+     "n": 88,
+     "debt": 9752405.880000003
+    },
+    "1.10-1.15": {
+     "n": 120,
+     "debt": 1687954.8099999998
+    },
+    "1.15-1.20": {
+     "n": 302,
+     "debt": 5614593.150000001
+    },
+    "1.20-1.25": {
+     "n": 380,
+     "debt": 4653083.71
+    },
+    "1.25-1.30": {
+     "n": 423,
+     "debt": 9676270.929999996
+    },
+    "ge1.30": {
+     "n": 3445,
+     "debt": 47769443.45999985
+    }
+   },
+   "bandDebtUsd": 34038016.04999997,
+   "bandUsers": 1334,
+   "anchor": "OK (batch decode == direct call)"
+  },
+  {
+   "net": "base",
+   "candidate": false,
+   "chainId": 8453,
+   "block": 69949214,
+   "secPerBlock": 0.2,
+   "days": 14,
+   "topReserves": [
+    {
+     "symbol": "?",
+     "asset": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 131369841
+    },
+    {
+     "symbol": "?",
+     "asset": "0x4200000000000000000000000000000000000006",
+     "debtUsd": 121121160
+    },
+    {
+     "symbol": "?",
+     "asset": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+     "debtUsd": 7204069
+    },
+    {
+     "symbol": "?",
+     "asset": "0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42",
+     "debtUsd": 5360846
+    },
+    {
+     "symbol": "?",
+     "asset": "0x6bb7a212910682dcfdbd5bcbb3e28fb4e8da10ee",
+     "debtUsd": 957365
+    }
+   ],
+   "events": 43834,
+   "gaps": 0,
+   "users": 8934,
+   "withDebt": 4524,
+   "noDebt": 3668,
+   "buckets": {
+    "lt1": {
+     "n": 3,
+     "debt": 0.08
+    },
+    "1.00-1.05": {
+     "n": 34,
+     "debt": 3717473.029999999
+    },
+    "1.05-1.10": {
+     "n": 83,
+     "debt": 30548035.71999997
+    },
+    "1.10-1.15": {
+     "n": 98,
+     "debt": 1686574.8700000006
+    },
+    "1.15-1.20": {
+     "n": 230,
+     "debt": 4892832.020000003
+    },
+    "1.20-1.25": {
+     "n": 333,
+     "debt": 5987718.230000009
+    },
+    "1.25-1.30": {
+     "n": 355,
+     "debt": 4257286.84
+    },
+    "ge1.30": {
+     "n": 3388,
+     "debt": 58242623.35999984
+    }
+   },
+   "bandDebtUsd": 51089920.70999995,
+   "bandUsers": 1133,
+   "anchor": "OK (batch decode == direct call)"
+  }
+ ]
+}
