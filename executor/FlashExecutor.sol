@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+/// FlashExecutor (14 Dec 2026) — hardened revision of the PR #11 draft, by agent-22. The design is
+/// unchanged: flash-borrow the debt asset from the pool, `liquidationCall`, sell the seized collateral
+/// on one of the two routers fixed at deployment, the pool pulls debt + premium, the profit stays here
+/// until the operator claims it. The keeper measures health, bonus and prices off-chain (two-provider
+/// cross-check at a pinned block, break-even gate, rehearsal eth_call); on-chain, atomicity is the
+/// safety net — any failed bound reverts the whole hunt, so a position can never be half-seized.
+///
+/// Three deltas vs the PR #11 draft, each anchored by a regression test in test/FlashExecutor.t.sol
+/// that FAILS on the draft (proven by a differential run, see the PR body):
+///
+///   H1 · `seized` is the DELTA of the collateral balance around `liquidationCall` (draft: the absolute
+///        balance). The absolute balance includes dust left by an earlier hunt of the same token, and
+///        that dust silently covers an over-predicted `swapData`: the router's allowance is large
+///        enough, the swap succeeds, and the operator's leftover collateral is sold at a rate quoted
+///        for a different seizure. `NothingSeized` becomes dead code and `Seized.collateralSeized`
+///        over-reports. With the delta, the allowance covers exactly what this hunt seized — an
+///        over-predicted swap fails its transferFrom and the hunt reverts (retry with the exact
+///        measured amount), which is the discipline executor/README.md promises.
+///   H2 · the pool allowance is staged EXACTLY in two phases (draft: one combined `debtToCover +
+///        amount + premium` approval). Real Aave pulls `min(debtToCover, the borrower's actual debt)`
+///        inside `liquidationCall`; when it pulls less (the position shrank between quote and
+///        execution), the draft leaves a stale allowance on the pool. Phase 1 approves exactly
+///        `debtToCover` before the liquidation; phase 2 approves exactly `amount + premium` for the
+///        flash repayment that lands after this callback returns. approve() overwrites, so phase 2
+///        also clears any phase-1 remainder: after every hunt the pool allowance is exactly zero.
+///   H3 · the router's collateral allowance is zeroed after the swap (the house pattern — AaveGuard4
+///        does the same in its own swap), so a partial fill never leaves a standing approval.
+///
+/// Dust policy: collateral left over after a partial sell is NEVER re-sold by a later hunt — it sits
+/// here until the operator claims it.
+/// useAToken=false is deliberate: the executor wants the underlying asset in one step, not an aToken
+/// credit it would have to withdraw.
+/// Trust model (same as the draft and the guard): the pool and the two routers are fixed at
+/// deployment; swapData is operator-built and trusted to sell into `debt`; a bad quote reverts on the
+/// Slippage bound with every balance intact.
+
+interface IERC20 {
+    function balanceOf(address) external view returns (uint256);
+}
+
+interface IPool {
+    function flashLoanSimple(address receiver, address asset, uint256 amount, bytes calldata params, uint16 referralCode) external;
+    function liquidationCall(address collateralAsset, address debtAsset, address user, uint256 debtToCover, bool useAToken) external;
+}
+
+library Tok {
+    function approve(address token, address spender, uint256 amount) internal {
+        (bool ok, bytes memory r) = token.call(abi.encodeWithSelector(0x095ea7b3, spender, amount));
+        if (!ok || (r.length > 0 && !abi.decode(r, (bool)))) {
+            call(token, abi.encodeWithSelector(0x095ea7b3, spender, 0));
+            call(token, abi.encodeWithSelector(0x095ea7b3, spender, amount));
+        }
+    }
+    function transfer(address token, address to, uint256 amount) internal {
+        call(token, abi.encodeWithSelector(0xa9059cbb, to, amount));
+    }
+    function call(address token, bytes memory data) internal {
+        (bool ok, bytes memory r) = token.call(data);
+        require(ok && (r.length == 0 || abi.decode(r, (bool))), "token");
+    }
+}
+
+contract FlashExecutor {
+    address public immutable pool;
+    address public immutable operator;
+    address public immutable routerA;   // ParaSwap Augustus v6.2 (the guard's routerA)
+    address public immutable routerB;   // KyberSwap meta-aggregation router v2 (the guard's routerB)
+
+    event Seized(address indexed user, address indexed collateral, address indexed debt, uint256 debtToCover, uint256 collateralSeized, uint256 profit, uint256 premium);
+    event Claimed(address indexed asset, address indexed to, uint256 amount);
+
+    error Untrusted();    // executeOperation called by anyone but the pool, or with a foreign initiator
+    error NotOperator();
+    error Params();       // flash asset != the debt the plan was built for
+    error Router();       // swap target is not one of the two fixed routers, or the swap itself failed
+    error NothingSeized();
+    error Slippage();     // swap yielded < debtToCover + premium + minProfit
+
+    modifier onlyOperator() {
+        if (msg.sender != operator) revert NotOperator();
+        _;
+    }
+
+    constructor(address _pool, address _routerA, address _routerB) {
+        pool = _pool;
+        operator = msg.sender;
+        routerA = _routerA;
+        routerB = _routerB;
+    }
+
+    /// The operator's entry. `swapData` is the router's own calldata for selling the predicted seized
+    /// collateral into `debt`; `minProfit` is the on-chain floor that makes a marginal hunt revert instead
+    /// of breaking even. The keeper never sends a hunt that did not already pass the off-chain gates.
+    function hunt(address collateral, address debt, address user, uint256 debtToCover, uint256 minProfit, address router, bytes calldata swapData) external onlyOperator {
+        bytes memory params = abi.encode(collateral, debt, user, debtToCover, minProfit, router, swapData);
+        IPool(pool).flashLoanSimple(address(this), debt, debtToCover, params, 0);
+    }
+
+    /// Aave v3 flash-loan callback. Only the pool may call it, and only with this contract as the initiator.
+    function executeOperation(address asset, uint256 amount, uint256 premium, address initiator, bytes calldata params) external returns (bool) {
+        if (msg.sender != pool || initiator != address(this)) revert Untrusted();
+        (address collateral, address debt, address user, uint256 debtToCover, uint256 minProfit, address router, bytes memory swapData) =
+            abi.decode(params, (address, address, address, uint256, uint256, address, bytes));
+        if (debt != asset) revert Params();
+        if (router != routerA && router != routerB) revert Router();
+
+        // H2, phase 1: the pool may pull at most `debtToCover` inside liquidationCall (real Aave pulls
+        // min(debtToCover, the borrower's actual variable debt)). Exactly that — nothing more is staged.
+        Tok.approve(debt, pool, debtToCover);
+
+        // H1: measure the collateral BEFORE — only what liquidationCall hands over in THIS hunt counts
+        // as seized. Dust from an earlier hunt (or a claim leftover) never enters the accounting.
+        uint256 collBefore = IERC20(collateral).balanceOf(address(this));
+        IPool(pool).liquidationCall(collateral, debt, user, debtToCover, false);
+        uint256 seized = IERC20(collateral).balanceOf(address(this)) - collBefore;
+        if (seized == 0) revert NothingSeized();
+
+        // `base` is the debt balance right after the liquidation pull — the flash principal is netted
+        // out by that pull, so `base` is exactly what the executor held before this hunt. Profit is
+        // measured against it: leftover profit from an earlier hunt can never subsidize a losing one.
+        uint256 base = IERC20(debt).balanceOf(address(this));
+
+        // Sell EXACTLY what this hunt seized (H1): the allowance below can never cover dust, so an
+        // over-predicted swapData fails its transferFrom — re-quote with the exact measured amount.
+        Tok.approve(collateral, router, seized);
+        (bool ok, ) = router.call(swapData);
+        if (!ok) revert Router();
+        Tok.approve(collateral, router, 0);   // H3: no standing approval after a partial fill
+
+        uint256 proceeds = IERC20(debt).balanceOf(address(this)) - base;
+        if (proceeds < amount + premium + minProfit) revert Slippage();
+
+        // H2, phase 2: exactly the flash repayment the pool pulls after this callback returns. approve()
+        // overwrites, so this also clears any phase-1 remainder when the pool pulled less than
+        // debtToCover. After the pull the pool allowance is exactly zero.
+        Tok.approve(debt, pool, amount + premium);
+
+        emit Seized(user, collateral, debt, debtToCover, seized, proceeds - amount - premium, premium);
+        return true;
+    }
+
+    /// Profit (and any leftover collateral dust) sits here until the operator claims it.
+    function claim(address asset, address to, uint256 amount) external onlyOperator {
+        Tok.transfer(asset, to, amount);
+        emit Claimed(asset, to, amount);
+    }
+}
