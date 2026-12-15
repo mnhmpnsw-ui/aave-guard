@@ -22,7 +22,7 @@ Older versions stay deployed and keep working for anyone already signed up there
 ## How it works
 
 1. You choose a trigger and a target health factor, then sign, in your wallet, with no transaction:
-   - your policy (EIP-712 `Policy(user, trigger, target, feeBps, slipBps, nonce, deadline)` for this guard on this network);
+   - your policy (EIP-712 `Policy(user, trigger, target, feeBps, slipBps, referrer, nonce, deadline)` for this guard on this network);
    - a permit (EIP-2612) for each collateral aToken, to the guard, up to twice your balance.
 
    The page checks both against the chain, then publishes them on Nostr (kind 30078, tag `aave-guard4`, d `aave-guard4:<chainId>:<you>`). Prefer transactions? `setPolicy` and `approve` still work.
