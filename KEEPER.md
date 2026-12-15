@@ -27,6 +27,6 @@ For a signed sign-up, wrap it: `multicall([permitCollateral(asset, user, value, 
 
 **The slot.** If `slots(epoch())` has a holder that is not you, and the borrower's health is at or above `1 + (trigger − 1) / 2`, the guard refuses you ("slot"); wait until they fall under that line, or buy the next hour with `bid(epoch)`.
 
-Simulate it with `eth_call` first. Any bound that fails reverts: take, router, healthy, target, overshoot, pool. A transaction that lands pays you `fee / 2` in the debt token; the other half goes to the treasury.
+Simulate it with `eth_call` first. Any bound that fails reverts: take, router, healthy, target, overshoot, pool. A transaction that lands pays you `fee / 2` in the debt token; of the rest, a referrer quarter (REFERRER_SHARE_BPS 2500 — reserved only when a referrer is set) and the treasury takes the remainder.
 
 The phone keeper uses this same arithmetic. On 9 Dec 2026 it was proven on real chain state on all three networks, with the exact calldata above.
