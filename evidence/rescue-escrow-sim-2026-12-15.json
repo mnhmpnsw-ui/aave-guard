@@ -1,0 +1,308 @@
+{
+ "at": "2026-12-15T01:16:03.629Z",
+ "contract": "RescueEscrow v0 (compiled clean, 0 errors)",
+ "cases": [
+  {
+   "block": 70490459,
+   "chain": "base",
+   "user": "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+   "hfPre": 1.0026417,
+   "integerRepayUsd": "47126.78",
+   "artifactRepayUsd": 47126.78,
+   "integerFeeUsd": "235.6339",
+   "artifactFeeUsd": 235.6339,
+   "parityDelta": {
+    "repay": 0.0005,
+    "fee": 0
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 70494779,
+   "chain": "base",
+   "user": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+   "hfPre": 1.0008117,
+   "integerRepayUsd": "10145.23",
+   "artifactRepayUsd": 10145.22,
+   "integerFeeUsd": "50.7261",
+   "artifactFeeUsd": 50.7261,
+   "parityDelta": {
+    "repay": 0.0052,
+    "fee": 0.00003
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 70437254,
+   "chain": "base",
+   "user": "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+   "hfPre": 1.0002364,
+   "integerRepayUsd": "747.04",
+   "artifactRepayUsd": 747.05,
+   "integerFeeUsd": "3.7352",
+   "artifactFeeUsd": 3.7352,
+   "parityDelta": {
+    "repay": 0.0051,
+    "fee": 0.00002
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 70488325,
+   "chain": "base",
+   "user": "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+   "hfPre": 1.002035,
+   "integerRepayUsd": "545.77",
+   "artifactRepayUsd": 545.77,
+   "integerFeeUsd": "2.7288",
+   "artifactFeeUsd": 2.7288,
+   "parityDelta": {
+    "repay": 0.001,
+    "fee": 0.00004
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 70486366,
+   "chain": "base",
+   "user": "0xa84ed895dad7676ab68c2e97c7fe4da263a93fc9",
+   "hfPre": 1.0036856,
+   "integerRepayUsd": "146.52",
+   "artifactRepayUsd": 146.52,
+   "integerFeeUsd": "0.7326",
+   "artifactFeeUsd": 0.7326,
+   "parityDelta": {
+    "repay": 0.0004,
+    "fee": 0
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 99055316,
+   "chain": "polygon",
+   "user": "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+   "hfPre": 1.0020143,
+   "integerRepayUsd": "1421.83",
+   "artifactRepayUsd": 1421.84,
+   "integerFeeUsd": "7.1092",
+   "artifactFeeUsd": 7.1092,
+   "parityDelta": {
+    "repay": 0.0051,
+    "fee": 0.00003
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 99054736,
+   "chain": "polygon",
+   "user": "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+   "hfPre": 1.0100001,
+   "integerRepayUsd": "882.60",
+   "artifactRepayUsd": 882.6,
+   "integerFeeUsd": "4.4130",
+   "artifactFeeUsd": 4.413,
+   "parityDelta": {
+    "repay": 0.0025,
+    "fee": 0.00001
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 99055316,
+   "chain": "polygon",
+   "user": "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+   "hfPre": 1.0012555,
+   "integerRepayUsd": "349.67",
+   "artifactRepayUsd": 349.67,
+   "integerFeeUsd": "1.7484",
+   "artifactFeeUsd": 1.7484,
+   "parityDelta": {
+    "repay": 0.0011,
+    "fee": 0.00004
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 99055308,
+   "chain": "polygon",
+   "user": "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+   "hfPre": 1.0023949,
+   "integerRepayUsd": "7.33",
+   "artifactRepayUsd": 7.33,
+   "integerFeeUsd": "0.0366",
+   "artifactFeeUsd": 0.0366,
+   "parityDelta": {
+    "repay": 0.0009,
+    "fee": 0.00005
+   },
+   "parity": "MATCH"
+  },
+  {
+   "block": 99055308,
+   "chain": "polygon",
+   "user": "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+   "hfPre": 1.0006559,
+   "integerRepayUsd": "4.77",
+   "artifactRepayUsd": 4.77,
+   "integerFeeUsd": "0.0239",
+   "artifactFeeUsd": 0.0239,
+   "parityDelta": {
+    "repay": 0.0034,
+    "fee": 0.00003
+   },
+   "parity": "MATCH"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x55cd6b0b5d18b1660469c9f437b84d6e20a974a9",
+   "hf": 1.088422,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+   "hf": 1.116476,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+   "hf": 1.117918,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+   "hf": 1.134796,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+   "hf": 1.180722,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x4508b440178e53227c0f30b89df2ea29770ca95b",
+   "hf": 1.351037,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x8051481aab57d5b7d89bd126920400abcac08fb9",
+   "hf": 1.157920892373162e+59,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x1ce18aca85cafac75804fe78bd2bc96292fb8d10",
+   "hf": 1.157920892373162e+59,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x144de47cbe1e88e0afc2cf187de009aa55f787c9",
+   "hf": 1.157920892373162e+59,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "base",
+   "user": "0x8942d191ca937a231ffb5174c7229c2f4dbcaa11",
+   "hf": 1.157920892373162e+59,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "poly",
+   "user": "0x90adb2af2118e0065816a29623320a473000402f",
+   "hf": 1.293647,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "liveSweep": "poly",
+   "user": "0x6528afa97b0a9b5c31746e0bcc65af0be9a44dae",
+   "hf": 4.554018,
+   "outcome": "REVERT HfAboveFloor"
+  },
+  {
+   "case": "fee-cap binding",
+   "needAssets_ge_balance": true,
+   "amt": "995024",
+   "fee": "4975",
+   "spent": "999999",
+   "balance": "1000000",
+   "binding": "amt+fee<=balance HELD (cap bound the amount)"
+  },
+  {
+   "case": "maxRepay binding",
+   "amt": "1000000",
+   "maxRepay": "1000000",
+   "binding": "HELD"
+  }
+ ],
+ "asserts": [
+  {
+   "assert": "integer-math parity vs census counterfactual 70490459",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 70494779",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 70437254",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 70488325",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 70486366",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 99055316",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 99054736",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 99055316",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 99055308",
+   "pass": true
+  },
+  {
+   "assert": "integer-math parity vs census counterfactual 99055308",
+   "pass": true
+  },
+  {
+   "assert": "guard rejects HF>=floor positions (live sweep states)",
+   "pass": true
+  },
+  {
+   "assert": "amt+fee never exceeds escrow balance",
+   "pass": true
+  },
+  {
+   "assert": "needBase=0 when HF>=1.25 (no runaway repay)",
+   "pass": true
+  },
+  {
+   "assert": "maxRepayPerTrigger respected",
+   "pass": true
+  }
+ ],
+ "notes": [],
+ "summary": {
+  "totalAsserts": 14,
+  "passed": 14,
+  "parityCases": 10,
+  "nextGate": "anvil fork rehearsal at a measured block + owner approval before ANY deployment"
+ }
+}

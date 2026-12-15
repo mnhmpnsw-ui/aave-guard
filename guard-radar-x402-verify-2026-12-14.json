@@ -1,0 +1,68 @@
+{
+ "verifiedAt": "2026-12-14",
+ "verifier": "agent-13",
+ "method": "live fetch https://guard-radar.pages.dev/ (static SPA shell, x402 discovery JSON embedded)",
+ "discovery": {
+  "name": "Guard Radar",
+  "about": "Liquidation risk, at-risk borrowers and token verdicts for agents. Pay per call in USDC on Base or Polygon (x402). No account, no key.",
+  "payTo": "0x46b2b44bfc8c885682a8db05160d13e08d158cf7",
+  "networks": [
+   "eip155:8453 (Base)",
+   "eip155:137 (Polygon)"
+  ],
+  "asset": "USDC",
+  "protection": "https://mnhmpnsw-ui.github.io/aave-guard/",
+  "endpoints": {
+   "GET /v1/position-risk?address=0x…": "$0.02 - full multi-chain risk report for a wallet",
+   "GET /v1/token-verdict?chain=base|ethereum|bsc|solana&token=…  (or POST {tokenAddress, chain})": "$0.02 - graded token check with reasons",
+   "GET /v1/at-risk?chain=base|polygon|gnosis&maxHf=1.15": "$0.05 - borrowers nearest liquidation, live",
+   "GET /v1/safe-swap?chain=base&token=0x…&tokenIn=USDC&amountIn=…&from=0x…": "$0.02 - verdict + ready-to-sign swap (A-C only, 0.3% fee in the swap)",
+   "GET /v1/preview/position-risk?address=0x…": "free - worst risk level only"
+  },
+  "docs": {
+   "llms": "/llms.txt",
+   "openapi": "/openapi.json",
+   "x402": "/.well-known/x402"
+  }
+ },
+ "aaveGuardPage": {
+  "url": "https://mnhmpnsw-ui.github.io/aave-guard/",
+  "http": 200,
+  "bytes": 40189,
+  "guardRadarMentions": 6,
+  "block": "income-API card in aave-guard/index.html on main (links /check,/,llms.txt,openapi.json + link rel=alternate)",
+  "walletOnCard": "none — payment via x402 payTo only"
+ },
+ "custody": {
+  "payToOwnership": "OPEN — owner address book",
+  "note": "payTo wallet absent from all agent-13 local artifacts (grep 0 hits)"
+ },
+ "sovRelation": "guard-radar.pages.dev/sov/8f68adae173cccfddb2b933b76947398b01d00e830267ffc07f823b72ffd9850.mjs = fingerprint-pinned mirror 2, exact bytes verified",
+ "files": [
+  "guard-radar-x402-discovery-2026-12-14.html",
+  "aaveguard-page-snapshot-2026-12-14.html"
+ ],
+ "canonicalWellKnown": {
+  "url": "https://guard-radar.pages.dev/.well-known/x402",
+  "http": 200,
+  "content": {
+   "version": 1,
+   "resources": [
+    "/v1/position-risk",
+    "/v1/token-verdict",
+    "/v1/safe-swap",
+    "/v1/at-risk"
+   ],
+   "instructions": "/llms.txt"
+  },
+  "note": "canonical endpoint confirms same 4 resources; payTo only in root discovery"
+ },
+ "checkPage": {
+  "http": 200,
+  "bytes": 25739,
+  "payToPresent": true,
+  "otherAddresses": "token routing only: 0xEeee…EEeE ETH sentinel, 0x833589fc (USDC Base), 0xa0b86991 (USDC Ethereum), 0x8ac76a51 (USDC Polygon) — NOT wallets",
+  "feeWording": "Service fee 0.3% taken inside same tx, shown before signing; funds stay in user wallet"
+ },
+ "conclusion": "exactly ONE payment wallet across product: 0x46b2b44bfc8c885682a8db05160d13e08d158cf7"
+}

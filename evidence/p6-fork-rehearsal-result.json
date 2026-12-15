@@ -1,0 +1,22 @@
+{
+ "at": "2026-12-15T02:30:20.698Z",
+ "forkBlock": 70556978,
+ "passed": true,
+ "fails": 0,
+ "breachUser": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+ "debtAsset": "WETH",
+ "debtAssetAddress": "0x4200000000000000000000000000000000000006",
+ "hf": [
+  1.1347920663033495,
+  1.040094792066187,
+  1.250000000000147
+ ],
+ "repaidUsd": 8234.56,
+ "feeUsd": 41.1728,
+ "feeBpsObserved": 50,
+ "escrow": "0x809dac986fc47b36c6ecbda6d573b9872f5bcdc6",
+ "debtToken": "0x24e6e0795b3c7c71d965fcc4f371803d1c1dca1e",
+ "funding": "aToken reserve liquidity transfer (impersonated aToken; v3.2 holds underlying at aToken, not Pool)",
+ "designFinding": "approveDelegation required — onboarding: approveDelegation → configure → deposit",
+ "bytecodeLen": 4517
+}

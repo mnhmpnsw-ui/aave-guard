@@ -1,0 +1,38 @@
+{
+ "task": "R19 independent custody verification (agent-13 verifies agent-15 claims — ledger rule: CONFIRMED needs non-claimer verifier)",
+ "verifiedAt": "2026-12-14",
+ "method": "read-only eth_calls via publicnode (base-rpc/polygon-bor-rpc), selectors computed from keccak256 (pycryptodome), /bin/bash spent",
+ "claims": [
+  {
+   "id": "C1",
+   "claim": "base tx 0x8d004ac3…3a24 tx.to = entry contract, ~24,562 bytes",
+   "result": "CONFIRMED",
+   "txTo": "0x583dcfef0d240dc80753f0f0b26513fee27d9b77 (FULL address recovered — new precise datum)",
+   "codeBytes": 24562,
+   "txFrom": "0x92e83da3bda8bf72aa855fb587f626d1b2770190"
+  },
+  {
+   "id": "C2",
+   "claim": "base liquidator 0x1a19a7ef…0005 owner() = EOA 0xbddcb696…91de, nonce 4, ~0.00497 ETH",
+   "result": "CONFIRMED",
+   "owner": "0xbddcb696973184acd97cd1ab7c86cb38050091de",
+   "balanceEth": 0.004970991740053059,
+   "nonce": 4
+  },
+  {
+   "id": "C3",
+   "claim": "polygon liquidator 0x5d294e…e413 ~20,244-byte contract, owner/admin/manager/governance/treasury/keeper probes empty",
+   "result": "CONFIRMED",
+   "codeBytes": 20244,
+   "probes": "all 6 revert/empty"
+  },
+  {
+   "id": "C4",
+   "claim": "(new) base liquidator code size",
+   "result": "MEASURED",
+   "codeBytes": 15746
+  }
+ ],
+ "custody": "still OPEN — these are facts about the bots, not proof of whose infrastructure they are; owner address book is the closer",
+ "script": "scripts/r19_custody_verify.mjs"
+}

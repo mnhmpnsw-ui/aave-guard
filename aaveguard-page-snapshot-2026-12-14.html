@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AaveGuard · liquidation protection for Aave v3 on Gnosis, Polygon and Base, signed up with signatures only</title>
+<meta name="description" content="Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. Deleverages you before liquidators do, for at most 0.5% of the debt repaid. Sign up with wallet signatures only, no gas. Verified contract, one page, no server.">
+<style>
+:root{--bg:#0f1115;--card:#171a21;--line:#262b36;--fg:#e8eaf0;--mute:#9aa3b2;--ok:#3ecf8e;--warn:#f5a524;--bad:#f0616d;--acc:#6ea8fe}
+@media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6eb;--fg:#15181e;--mute:#5d6675;--ok:#11875a;--warn:#a15c00;--bad:#c22f3c;--acc:#1f5fd6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 18px 60px}h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}
+p{margin:6px 0}.mute{color:var(--mute)}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grow{flex:1}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:default}
+input{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;width:100%}
+label{font-size:13px;color:var(--mute)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{font-size:12px;color:var(--mute)}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px;word-break:break-all}
+a{color:var(--acc)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+#log{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;max-height:220px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:500}
+</style>
+<link rel="alternate" type="text/plain" title="Guard Radar API for agents (llms.txt)" href="https://guard-radar.pages.dev/llms.txt">
+</head>
+<body>
+<main>
+<h1>AaveGuard</h1>
+<p class="mute">Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. You sign up with wallet signatures only: no transaction, no gas. Open keepers: anyone can run the protection and earn half the fee. Bring a borrower and earn a quarter of their fees, for good.</p>
+<div class="row" style="margin-top:10px"><label for="net">Network</label><select id="net" style="background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit"><option value="gnosis">Gnosis</option><option value="polygon">Polygon</option><option value="base">Base</option></select></div>
+
+<div class="card">
+  <h2>What it does</h2>
+  <p>When your health factor drops under a level you choose, a keeper flash-borrows your debt asset, repays part of your debt, takes back only the matching part of your collateral, and sells it. You end at the health factor you chose, without a liquidation.</p>
+  <p>A liquidation takes a 5–10% bonus on everything it seizes. A protection costs the swap (usually well under 0.1%) plus a fee of at most 0.5% of the debt repaid, and the fee is paid only out of the surplus.</p>
+  <p class="mute">Live example on Gnosis, 9 Dec 2026: a borrower at health 1.40 was brought to 1.905. The fee was 0.0065 USDC.e and gas cost about $0.000005 (<a href="https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333" target="_blank" rel="noopener">tx</a>).</p>
+</div>
+
+<div class="card">
+  <h2>What the contract enforces, whatever the keeper sends</h2>
+  <ul>
+    <li>Nothing happens to an address without a policy, or while its health is above its trigger.</li>
+    <li>The collateral taken is capped by Aave's own oracle value of the debt repaid, plus at most your fee and slippage.</li>
+    <li>The sale can only go to one of two swap routers fixed at deployment (ParaSwap Augustus v6.2, KyberSwap). It can never go to a token or to the pool.</li>
+    <li>After the protection your health must be at least your target, and at most 10% above it, or the whole transaction reverts. A keeper cannot deleverage you more than you asked for to earn a bigger fee.</li>
+    <li>Only the Aave pool of this network, fixed at deployment. One protection at a time.</li>
+    <li>The fee is at most your fee setting (capped at 3% in code; this page sets 0.5%) of what was repaid, and only out of the surplus. Half goes to the keeper that protected you. If someone referred you, a quarter goes to them and a quarter to the project; otherwise the project takes half. The referrer is part of what you sign, set once, and never yourself.</li>
+    <li>Signing up is two kinds of signature, checked by the contract: your policy (EIP-712: trigger, target, fee, slippage, the referrer, a nonce and a deadline) and a permit for each collateral aToken (EIP-2612). They are published on Nostr; a keeper submits them on chain together with your first protection, so you never pay gas. Each policy signature works once, only for this contract on this network, and you void every unused one with one transaction (the off button).</li>
+    <li>Keepers may buy an hour-long slot. While you are in the upper half of the band under your trigger, only that hour's slot holder may protect you; deeper than that anyone may, so a silent slot holder can never leave you exposed. Winning bids go to the treasury.</li>
+    <li>The project's share of every fee, and every slot bid, goes to a treasury contract that anyone can tell to deposit its balance into Aave, and that pays out only to one fixed address. No owner functions on the guard, no upgrades, no pause. You turn protection off at any time (the button below).</li>
+  </ul>
+  <p>Contract on <span id="netName">Gnosis</span>: <a class="mono" id="cl" href="#" target="_blank" rel="noopener"></a> (AaveGuard v4), treasury <a class="mono" id="tl" href="#" target="_blank" rel="noopener"></a>. Both verified on <a id="sf" href="#" target="_blank" rel="noopener">Sourcify</a> (exact match). The same code on every network.</p>
+  <p class="mute">Honest limits: today one keeper runs (a phone). Anyone can add another (below). If every keeper is offline or a crash moves faster than one block, you can still be liquidated, so treat this as an extra layer, not a guarantee. Unaudited code; use amounts you can afford to lose. Not financial advice.</p>
+</div>
+
+<div class="card">
+  <h2>Run a keeper, earn half the fee</h2>
+  <p>Any address may call <span class="mono">protect(pool, user, job)</span> for a borrower whose health is under their trigger (for a borrower who signed up on Nostr, inside one <span class="mono">multicall</span> with their permit and <span class="mono">setPolicyBySig</span>). The job says how much debt to repay (flash-borrowed), how much collateral to take, and a ParaSwap or KyberSwap route that sells it. The contract checks every bound above, so a bad job simply reverts. A good one pays the keeper half the fee in the debt token, in the same transaction.</p>
+  <p>Want the upper half of the band to yourself? <span class="mono">bid(epoch)</span> with the network's coin buys an hour (epoch = unix time / 3600, up to a week ahead); a new bid must beat the last by 5%, and an outbid keeper pulls its coins back with <span class="mono">refund()</span>.</p>
+  <p class="mute">Policies are the contract's <span class="mono">PolicySet</span> events and the Nostr events of kind 30078 tagged <span class="mono">aave-guard4</span>; health is Aave's <span class="mono">getUserAccountData</span>. Source and a full worked example (sizes, route, the exact calldata): the repository linked below.</p>
+</div>
+
+<div class="card">
+  <h2>Live</h2>
+  <div class="grid">
+    <div class="stat"><b id="sPol">…</b><span>addresses protected now</span></div>
+    <div class="stat"><b id="sProt">…</b><span>protections done</span></div>
+    <div class="stat"><b id="sRep">…</b><span>debt repaid by protections (USD)</span></div>
+    <div class="stat"><b id="sSlot">…</b><span>this hour's keeper slot</span></div>
+  </div>
+</div>
+
+<div class="card" id="riskCard" hidden>
+  <h2>At risk now</h2>
+  <p class="mute" id="riskNote"></p>
+  <div class="grid" id="riskStats"></div>
+  <p class="mute" style="margin-top:10px">Closest to liquidation (excluding correlated eMode loops, which sit near 1.0 by design). Tap one to view it read-only; if it is yours, connect and turn on protection.</p>
+  <div id="riskRows" class="mono" style="font-size:13px;line-height:1.9"></div>
+</div>
+
+<div class="card">
+  <h2>Your position</h2>
+  <div class="row">
+    <button id="bConnect">Connect wallet</button>
+    <div class="grow"><input id="iView" placeholder="…or paste any address to view it (read-only)"></div>
+    <button class="ghost" id="bView">View</button>
+  </div>
+  <div id="pos" class="mute" style="margin-top:10px">Not connected.</div>
+</div>
+
+<div class="card" id="setCard" hidden>
+  <h2>Protection settings</h2>
+  <div class="grid">
+    <div><label>Protect me when health falls below</label><input id="iTrig" type="number" step="0.01" min="1.05" max="3" value="1.15"></div>
+    <div><label>…and bring it back to</label><input id="iTarg" type="number" step="0.01" min="1.1" max="5" value="1.5"></div>
+  </div>
+  <p class="mute">Fee 0.5% of the debt repaid, slippage limit 1%. Your wallet asks for signatures, not transactions: the policy, then one permit per collateral token, limited to twice its current balance (interest makes it grow). Valid for a year. No gas.</p>
+  <div class="row" style="margin-top:8px"><button id="bOn">Protect me (signatures only)</button><button class="ghost" id="bTx">…with transactions instead</button><button class="ghost" id="bOff">Turn protection off</button></div>
+</div>
+
+<div class="card" id="earnCard" hidden>
+  <h2>Share and earn</h2>
+  <p>Anyone who signs up through your link names you as their referrer, inside the policy they sign. From then on a quarter of every fee they pay is yours, held for you by the contract, for as long as they stay protected. Their fee does not change.</p>
+  <div class="row"><div class="grow"><input id="iRef" readonly></div><button class="ghost" id="bCopy">Copy link</button></div>
+  <div id="earn" class="mute" style="margin-top:10px"></div>
+</div>
+
+<div class="card">
+  <h2>For AI agents: Guard Radar API</h2>
+  <p>The same risk engine, as a pay-per-call API for agents. No account or key: pay with <b>x402</b> (USDC on Base or Polygon) and get JSON back. Invalid input or a data outage is answered before any payment, so an agent never pays for an error.</p>
+  <ul>
+    <li><span class="mono">/v1/position-risk?address=</span> $0.02: health factor, distance to liquidation and the exact repay to reach health 1.5, for Aave v3 on 7 chains and Morpho Blue.</li>
+    <li><span class="mono">/v1/token-verdict?chain=&amp;token=</span> $0.02: grade A-F with every reason (liquidity, honeypot, taxes, owner powers).</li>
+    <li><span class="mono">/v1/at-risk?chain=</span> $0.05: Aave borrowers closest to liquidation, re-read live.</li>
+  </ul>
+  <p><b><a href="https://guard-radar.pages.dev/check">Check a token yourself</a></b> (2 cents from your wallet) · <a href="https://guard-radar.pages.dev/">guard-radar.pages.dev</a> · <a href="https://guard-radar.pages.dev/llms.txt">llms.txt</a> · <a href="https://guard-radar.pages.dev/openapi.json">OpenAPI</a></p>
+</div>
+
+<div class="card"><div id="log" class="mute">Ready.</div></div>
+<p class="mute">One static file, no server, no tracking. Reads come from public nodes of the network you pick; anything you sign goes through your own wallet.</p>
+</main>
+<script>
+"use strict";
+const NETS = {
+  gnosis: { name: "Gnosis", id: 100, guard: "0x87185d628b0e0565c8b621d665277a34606509c8", treasury: "0x10b040a3e7358c767ba36cd0aeb94af965e3027c", coin: "XDAI", pool: "0xb50201558b00496a145fe76f7424749556e326d8", from: 49724059, span: 20000,
+    rpcs: ["https://rpc.gnosischain.com", "https://gnosis-rpc.publicnode.com", "https://rpc.gnosis.gateway.fm"],
+    add: { chainName: "Gnosis", nativeCurrency: { name: "xDAI", symbol: "XDAI", decimals: 18 }, blockExplorerUrls: ["https://gnosisscan.io"] }, explorer: "https://gnosis.blockscout.com/address/" },
+  polygon: { name: "Polygon", id: 137, guard: "0xaa6570b091d77ad4c8154dd5bb4ade733ebac098", treasury: "0xc2fa16a451bcb4b626e71054da823ff22b019dba", coin: "POL", pool: "0x794a61358d6845594f94dc1db02a252b5b4814ad", from: 98825407, span: 9000,
+    rpcs: ["https://polygon-bor-rpc.publicnode.com", "https://1rpc.io/matic", "https://polygon.drpc.org"],
+    add: { chainName: "Polygon", nativeCurrency: { name: "POL", symbol: "POL", decimals: 18 }, blockExplorerUrls: ["https://polygonscan.com"] }, explorer: "https://polygonscan.com/address/" },
+  base: { name: "Base", id: 8453, guard: "0x339e21422b1ecf42534355607c3d9d0b59fa3914", treasury: "0xdc7e5fc1bedef5ad03fda015eb162f27d305195d", coin: "ETH", pool: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5", from: 68766283, span: 40000,
+    rpcs: ["https://base-rpc.publicnode.com", "https://1rpc.io/base", "https://mainnet.base.org"],
+    add: { chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, blockExplorerUrls: ["https://basescan.org"] }, explorer: "https://basescan.org/address/" },
+};
+const FEE_BPS = 50, SLIP_BPS = 100;
+let NET, GUARD, POOL, FROM_BLOCK, CHAIN, RPCS;
+function setNet(n) {
+  NET = NETS[n] || NETS.gnosis; GUARD = NET.guard; POOL = NET.pool; FROM_BLOCK = NET.from; CHAIN = NET.id; RPCS = NET.rpcs;
+  document.getElementById("net").value = n in NETS ? n : "gnosis"; document.getElementById("netName").textContent = NET.name;
+  const cl = document.getElementById("cl"); cl.textContent = GUARD; cl.href = NET.explorer + GUARD + (CHAIN === 100 ? "?tab=contract" : "#code");
+  const tl = document.getElementById("tl"); tl.textContent = NET.treasury; tl.href = NET.explorer + NET.treasury + (CHAIN === 100 ? "?tab=contract" : "#code");
+  document.getElementById("sf").href = "https://repo.sourcify.dev/" + CHAIN + "/" + GUARD;
+}
+const T_POLICY = "0x10e9c83021a804602f46541569e90e72c4274d9b4c5b90b03097cfd5c14107e0";
+const T_PROTECTED = "0x6784a8f89c238cd9a850d912472a9ff861bd9998564067846f261b402c1e99b2";   // v2, v3, v4: Protected(pool, user, keeper, …)
+const RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.snort.social", "wss://offchain.pub"];
+const YEAR = 365 * 86400;
+const ZERO = "0x0000000000000000000000000000000000000000";
+// v4: a referral link (?ref=0x…) is remembered in this browser; it goes into the policy the borrower signs
+const REF = (() => {
+  const q = (new URLSearchParams(location.search).get("ref") || "").toLowerCase();
+  if (/^0x[0-9a-f]{40}$/.test(q) && q !== ZERO) { try { localStorage.setItem("agref", q); } catch {} return q; }
+  try { const v = localStorage.getItem("agref") || ""; return /^0x[0-9a-f]{40}$/.test(v) ? v : ZERO; } catch { return ZERO; }
+})();
+const refFor = u => (REF === u ? ZERO : REF);
+const $ = id => document.getElementById(id);
+const log = s => { const l = $("log"); l.textContent = (l.textContent === "Ready." ? "" : l.textContent + "\n") + s; l.scrollTop = 1e9; };
+
+// ── ABI, by hand ──
+const strip = a => a.toLowerCase().replace(/^0x/, "");
+const word = v => (typeof v === "string" ? strip(v) : BigInt(v).toString(16)).padStart(64, "0");
+const words = h => (strip(h).match(/.{64}/g) || []).map(w => BigInt("0x" + w));
+const addr = w => "0x" + w.toString(16).padStart(40, "0");
+const enc = {
+  account: u => "0xbf92857c" + word(u),
+  reserves: () => "0xd1946dbc",
+  reserve: a => "0x35ea6a75" + word(a),
+  balanceOf: u => "0x70a08231" + word(u),
+  allowance: (o, s) => "0xdd62ed3e" + word(o) + word(s),
+  approve: (s, n) => "0x095ea7b3" + word(s) + word(n),
+  symbol: () => "0x95d89b41", decimals: () => "0x313ce567",
+  policy: u => "0x2f201552" + word(POOL) + word(u),
+  setPolicy: (trig, targ, fee, slip, ref) => "0x75df0f26" + word(POOL) + word(trig) + word(targ) + word(fee) + word(slip) + word(ref || ZERO),
+  referrerOf: u => "0xd21cacdf" + word(u), owed: (rf, t) => "0xe87be499" + word(rf) + word(t), claimRef: (t, to) => "0xc2e74e4b" + word(t) + word(to),
+  nonces: u => "0x7ecebe00" + word(u), name: () => "0x06fdde03", bump: () => "0xd1a1c334", epoch: () => "0x900cf0cf", slot: e => "0x387dd9e9" + word(e),
+  bySig: (u, P, g) => "0x8b541292" + word(u) + word(P.trigger) + word(P.target) + word(P.fee) + word(P.slip) + word(P.referrer) + word(P.deadline) + word(g.v) + word(g.r) + word(g.s),
+  permitColl: (asset, u, value, deadline, g) => "0x76f45418" + word(asset) + word(u) + word(value) + word(deadline) + word(g.v) + word(g.r) + word(g.s),
+  permit: (o, sp, value, deadline, g) => "0xd505accf" + word(o) + word(sp) + word(value) + word(deadline) + word(g.v) + word(g.r) + word(g.s),
+  multicall: calls => {
+    let head = "", tail = "", off = 32n * BigInt(calls.length);
+    for (const c of calls) { const d = strip(c), p = word(d.length / 2) + d.padEnd(Math.ceil(d.length / 64) * 64, "0"); head += word(off); tail += p; off += BigInt(p.length / 2); }
+    return "0xac9650d8" + word(32) + word(calls.length) + head + tail;
+  },
+};
+const strOf = h => { h = strip(h); const n = Number(BigInt("0x" + h.slice(64, 128))); return decodeURIComponent(h.slice(128, 128 + n * 2).replace(/../g, "%$&")); };
+const level = x => BigInt(Math.round(x * 1e4)) * 10n ** 14n;   // health factor → 1e18 fixed point
+
+// ── reads: public nodes, falling back one by one ──
+async function rpc(method, params) {
+  let last;
+  for (const u of RPCS) {
+    try {
+      const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+      const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result;
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+const call = (to, data) => rpc("eth_call", [{ to, data }, "latest"]);
+const symbolOf = async t => { try { const h = strip(await call(t, enc.symbol())); const n = Number(BigInt("0x" + h.slice(64, 128))); return decodeURIComponent(h.slice(128, 128 + n * 2).replace(/../g, "%$&")); } catch { return t.slice(0, 8); } };
+
+async function logs(topic) {
+  const head = parseInt(await rpc("eth_blockNumber", []), 16), out = [];
+  for (let f = FROM_BLOCK; f <= head; f += NET.span) out.push(...await rpc("eth_getLogs", [{ address: GUARD, topics: [topic], fromBlock: "0x" + f.toString(16), toBlock: "0x" + Math.min(head, f + NET.span - 1).toString(16) }]));
+  return out;
+}
+async function stats() {
+  try {
+    const [pol, prot] = await Promise.all([logs(T_POLICY), logs(T_PROTECTED)]);
+    const live = new Map();
+    for (const l of pol) if (addr(BigInt(l.topics[1])) === POOL) live.set(l.topics[2], words(l.data)[0] > 0n);
+    $("sPol").textContent = [...live.values()].filter(Boolean).length;
+    $("sProt").textContent = prot.length;
+    let usd = 0;   // repaid, in the debt asset's units, valued with Aave's oracle now
+    const oracle = prot.length ? addr(words(await call(addr(words(await call(POOL, "0x0542975c"))[0]), "0xfca513a8"))[0]) : null;
+    for (const l of prot) {
+      const w = words(l.data), debt = addr(w[1]);
+      const [px, dec] = await Promise.all([call(oracle, "0xb3596f07" + word(debt)).then(h => Number(words(h)[0]) / 1e8), call(debt, enc.decimals()).then(h => Number(words(h)[0]))]);
+      usd += Number(w[2]) / 10 ** dec * px;
+    }
+    $("sRep").textContent = "$" + usd.toFixed(2);
+    const sl = words(await call(GUARD, enc.slot(words(await call(GUARD, enc.epoch()))[0])));
+    $("sSlot").textContent = sl[0] === 0n ? "open" : addr(sl[0]).slice(0, 8) + "… · " + (Number(sl[1]) / 1e18).toPrecision(3) + " " + NET.coin;
+  } catch (e) { $("sPol").textContent = $("sProt").textContent = $("sRep").textContent = $("sSlot").textContent = "–"; log("Could not read the live numbers: " + e.message); }
+}
+
+// ── Nostr, by hand: secp256k1 + BIP340 Schnorr (sha256 from the browser), one event, a few relays ──
+const SP = 2n ** 256n - 2n ** 32n - 977n, SN = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+const SG = [0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n, 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n];
+const smod = (a, m = SP) => ((a % m) + m) % m;
+function sinv(a, m = SP) { let [lm, hm, lo, hi] = [1n, 0n, smod(a, m), m]; while (lo > 1n) { const r = hi / lo; [lm, hm, lo, hi] = [hm - lm * r, lm, hi - lo * r, lo]; } return smod(lm, m); }
+function sdbl([x, y, z]) { if (!y) return [0n, 0n, 0n]; const s = smod(4n * x * y * y), m = smod(3n * x * x), x2 = smod(m * m - 2n * s); return [x2, smod(m * (s - x2) - 8n * y ** 4n), smod(2n * y * z)]; }
+function sadd(p, q) {
+  if (!p[2]) return q; if (!q[2]) return p;
+  const z1 = p[2] ** 2n, z2 = q[2] ** 2n, u1 = smod(p[0] * z2), u2 = smod(q[0] * z1), s1 = smod(p[1] * z2 * q[2]), s2 = smod(q[1] * z1 * p[2]);
+  if (u1 === u2) return s1 === s2 ? sdbl(p) : [0n, 0n, 0n];
+  const h = smod(u2 - u1), r = smod(s2 - s1), h2 = h * h, h3 = h2 * h, x3 = smod(r * r - h3 - 2n * u1 * h2);
+  return [x3, smod(r * (u1 * h2 - x3) - s1 * h3), smod(h * p[2] * q[2])];
+}
+function smul(n) { let r = [0n, 0n, 0n], a = [SG[0], SG[1], 1n]; while (n > 0n) { if (n & 1n) r = sadd(r, a); a = sdbl(a); n >>= 1n; } const zi = sinv(r[2]); return [smod(r[0] * zi * zi), smod(r[1] * zi * zi * zi)]; }
+const b32 = n => { const h = n.toString(16).padStart(64, "0"); return Uint8Array.from(h.match(/../g), x => parseInt(x, 16)); };
+const hexOf = b => [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+const fromHex = h => Uint8Array.from(h.match(/../g) || [], x => parseInt(x, 16));
+const bint = b => BigInt("0x" + (hexOf(b) || "0"));
+const cat = (...a) => { const o = new Uint8Array(a.reduce((s, x) => s + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const sha256 = async b => new Uint8Array(await crypto.subtle.digest("SHA-256", b));
+const tagged = async (tag, ...parts) => { const t = await sha256(new TextEncoder().encode(tag)); return sha256(cat(t, t, ...parts)); };
+const xOnly = sk => b32(smul(bint(sk))[0]);
+async function schnorr(msg, sk, aux) {
+  const d0 = bint(sk), P = smul(d0), d = P[1] & 1n ? SN - d0 : d0;
+  const t = b32(d ^ bint(await tagged("BIP0340/aux", aux)));
+  const k0 = bint(await tagged("BIP0340/nonce", t, b32(P[0]), msg)) % SN;
+  if (!k0) throw new Error("bad nonce");
+  const R = smul(k0), k = R[1] & 1n ? SN - k0 : k0;
+  const e = bint(await tagged("BIP0340/challenge", b32(R[0]), b32(P[0]), msg)) % SN;
+  return cat(b32(R[0]), b32((k + e * d) % SN));
+}
+async function nostrEvent(sk, kind, tags, content) {
+  const pubkey = hexOf(xOnly(sk)), created_at = Math.floor(Date.now() / 1000);
+  const id = await sha256(new TextEncoder().encode(JSON.stringify([0, pubkey, created_at, kind, tags, content])));
+  return { id: hexOf(id), pubkey, created_at, kind, tags, content, sig: hexOf(await schnorr(id, sk, crypto.getRandomValues(new Uint8Array(32)))) };
+}
+function nostrSend(url, ev, ms = 8000) {
+  return new Promise(res => {
+    let ws, done = false; const end = ok => { if (done) return; done = true; try { ws.close(); } catch {} res(ok); };
+    try { ws = new WebSocket(url); } catch { return res(false); }
+    const t = setTimeout(() => end(false), ms);
+    ws.onopen = () => ws.send(JSON.stringify(["EVENT", ev]));
+    ws.onmessage = m => { try { const a = JSON.parse(m.data); if (a[0] === "OK" && a[1] === ev.id) { clearTimeout(t); end(a[2] === true); } } catch {} };
+    ws.onerror = () => { clearTimeout(t); end(false); };
+  });
+}
+
+// ── a position ──
+let me = null, wallet = null, colls = [];
+async function position(u) {
+  $("pos").textContent = "Reading…";
+  const a = words(await call(POOL, enc.account(u)));
+  const p = words(await call(GUARD, enc.policy(u)));
+  const list = words(await call(POOL, enc.reserves())).slice(2).map(addr);
+  colls = [];
+  for (const asset of list) {
+    const aTok = addr(words(await call(POOL, enc.reserve(asset)))[8]);
+    const bal = words(await call(aTok, enc.balanceOf(u)))[0];
+    if (bal === 0n) continue;
+    const [dec, al, sym] = await Promise.all([call(aTok, enc.decimals()).then(h => Number(words(h)[0])), call(aTok, enc.allowance(u, GUARD)).then(h => words(h)[0]), symbolOf(aTok)]);
+    colls.push({ asset, aTok, bal, dec, al, sym });
+  }
+  const coll = Number(a[0]) / 1e8, debt = Number(a[1]) / 1e8, hf = a[1] === 0n ? Infinity : Number(a[5]) / 1e18;
+  const on = p[0] > 0n, trig = Number(p[0]) / 1e18, targ = Number(p[1]) / 1e18;
+  const nonce = words(await call(GUARD, enc.nonces(u)))[0];
+  const pend = JSON.parse(localStorage.getItem(`ag4:${CHAIN}:${u}`) || "null");
+  const signed = !on && pend && BigInt(pend.nonce) === nonce;
+  const okAl = c => c.al * 100n >= c.bal * 95n;   // interest makes the balance creep past an exact approval; the keeper takes far less than 95%
+  const short = colls.filter(c => !okAl(c));
+  let h = `<table><tr><th>Collateral</th><th>Debt</th><th>Health</th></tr><tr><td>$${coll.toFixed(2)}</td><td>$${debt.toFixed(2)}</td><td class="${hf < 1.1 ? "bad" : hf < 1.3 ? "warn" : "ok"}">${hf === Infinity ? "no debt" : hf.toFixed(3)}</td></tr></table>`;
+  h += on ? `<p class="ok">Protected: below ${trig.toFixed(2)} → back to ${targ.toFixed(2)}, fee ≤ ${Number(p[2]) / 100}%.</p>`
+    : signed ? `<p class="ok">Protected by signature: below ${Number(pend.trig).toFixed(2)} → back to ${Number(pend.targ).toFixed(2)}, fee ≤ ${FEE_BPS / 100}%. It goes on chain together with your first protection.</p>`
+    : `<p>Not protected.</p>`;
+  if (colls.length && on) h += `<p class="mute">Collateral approved to the guard: ${colls.map(c => `${c.sym} ${okAl(c) ? "✓" : c.al > 0n ? "partly" : "no"}`).join(" · ")}</p>`;
+  if (on && short.length) h += `<p class="warn">Some collateral is not fully approved; press "Protect me" again to refresh the approvals.</p>`;
+  if (on && hf < trig && a[1] > 0n) h += `<p class="warn">Health is under your trigger: the keeper should act within about a minute while it is online.</p>`;
+  const rb = addr(words(await call(GUARD, enc.referrerOf(u)))[0]);
+  if (rb !== ZERO) h += `<p class="mute">Referred by <span class="mono">${rb}</span> (a quarter of your fee goes to them; your fee is the same).</p>`;
+  else if (refFor(u) !== ZERO && !on) h += `<p class="mute">You came through a referral link from <span class="mono">${refFor(u)}</span>; it is part of what you sign (your fee is the same).</p>`;
+  $("pos").innerHTML = h;
+  if (u === me) earnings(u).catch(e => log("Referral earnings: " + e.message));
+  if (on) { $("iTrig").value = trig.toFixed(2); $("iTarg").value = targ.toFixed(2); }
+  return { hf, debt, on, signed, nonce };
+}
+
+// ── the wallet ──
+async function connect() {
+  wallet = window.ethereum;
+  if (!wallet) { log("No browser wallet found. Open this page in a wallet's browser (MetaMask, Rabby, Rainbow…) or paste an address to view it."); return; }
+  try {
+    [me] = await wallet.request({ method: "eth_requestAccounts" });
+    me = me.toLowerCase();
+    if (parseInt(await wallet.request({ method: "eth_chainId" }), 16) !== CHAIN) {
+      const hexId = "0x" + CHAIN.toString(16);
+      try { await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hexId }] }); }
+      catch (e) { if (e.code === 4902) await wallet.request({ method: "wallet_addEthereumChain", params: [{ chainId: hexId, rpcUrls: [RPCS[0]], ...NET.add }] }); else throw e; }
+    }
+    $("bConnect").textContent = me.slice(0, 6) + "…" + me.slice(-4);
+    $("setCard").hidden = false;
+    await position(me);
+  } catch (e) { log("Wallet: " + (e.message || e)); }
+}
+async function send(to, data, what) {
+  if (parseInt(await wallet.request({ method: "eth_chainId" }), 16) !== CHAIN) throw new Error("switch your wallet to " + NET.name + " first");
+  log(what + ": confirm in your wallet…");
+  // Base Builder Code bc_iet4bytv as an ERC-8021 suffix: contracts ignore trailing calldata; Base indexers attribute the tx.
+  if (CHAIN === 8453) data = data + "62635f69657434627974760b0080218021802180218021802180218021";
+  const tx = await wallet.request({ method: "eth_sendTransaction", params: [{ from: me, to, data }] });
+  log(what + ": sent " + tx);
+  for (let i = 0; i < 60; i++) {
+    const r = await rpc("eth_getTransactionReceipt", [tx]).catch(() => null);
+    if (r) { if (r.status !== "0x1") throw new Error(what + " failed on chain: " + tx); log(what + ": done ✓"); return tx; }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  throw new Error(what + ": not mined after 3 minutes (" + tx + ")");
+}
+async function onChain() {
+  if (parseInt(await wallet.request({ method: "eth_chainId" }), 16) !== CHAIN) throw new Error("switch your wallet to " + NET.name + " first");
+}
+const sigParts = x => { const h = strip(x); let v = parseInt(h.slice(128, 130), 16); if (v < 27) v += 27; return { r: "0x" + h.slice(0, 64), s: "0x" + h.slice(64, 128), v }; };
+const DOMAIN_T = [{ name: "name", type: "string" }, { name: "version", type: "string" }, { name: "chainId", type: "uint256" }, { name: "verifyingContract", type: "address" }];
+const signTyped = (domain, types, primaryType, message) =>
+  wallet.request({ method: "eth_signTypedData_v4", params: [me, JSON.stringify({ types: { EIP712Domain: DOMAIN_T, ...types }, domain, primaryType, message })] }).then(sigParts);
+
+/** Sign-up with signatures only: the policy (EIP-712) and one permit per collateral aToken (EIP-2612), checked against the
+ *  chain itself, then published on Nostr (kind 30078, tag aave-guard4) under a throwaway key. Keepers submit them on chain
+ *  together with the first protection; the borrower never pays gas. */
+async function protectSign() {
+  const trig = Number($("iTrig").value), targ = Number($("iTarg").value);
+  if (!(trig >= 1.05 && trig <= 3)) return log("Trigger must be between 1.05 and 3.");
+  if (!(targ > trig + 0.05 && targ <= 5)) return log("Target must be at least 0.05 above the trigger and at most 5.");
+  $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
+  try {
+    await onChain();
+    await position(me);
+    if (!colls.length) throw new Error("this address has no collateral on Aave v3 " + NET.name);
+    const nonce = words(await call(GUARD, enc.nonces(me)))[0];
+    const deadline = BigInt(Math.floor(Date.now() / 1000) + YEAR);
+    const P = { trigger: level(trig), target: level(targ), fee: FEE_BPS, slip: SLIP_BPS, referrer: refFor(me), deadline };
+    const steps = colls.length + 1;
+    log(`1/${steps} Sign your policy in the wallet (a signature, not a transaction)…`);
+    const ps = await signTyped({ name: "AaveGuard", version: "4", chainId: CHAIN, verifyingContract: GUARD },
+      { Policy: [{ name: "user", type: "address" }, { name: "trigger", type: "uint64" }, { name: "target", type: "uint64" }, { name: "feeBps", type: "uint16" },
+        { name: "slipBps", type: "uint16" }, { name: "referrer", type: "address" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }] },
+      "Policy", { user: me, trigger: P.trigger.toString(), target: P.target.toString(), feeBps: P.fee, slipBps: P.slip, referrer: P.referrer, nonce: nonce.toString(), deadline: deadline.toString() });
+    const permits = [];
+    for (const [i, c] of colls.entries()) {
+      const [nm, an] = await Promise.all([call(c.aTok, enc.name()).then(strOf), call(c.aTok, enc.nonces(me)).then(h => words(h)[0])]);
+      const value = c.bal * 2n;
+      log(`${i + 2}/${steps} Sign the permit for ${c.sym} (up to twice your balance, for the guard only)…`);
+      const g = await signTyped({ name: nm, version: "1", chainId: CHAIN, verifyingContract: c.aTok },
+        { Permit: [{ name: "owner", type: "address" }, { name: "spender", type: "address" }, { name: "value", type: "uint256" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }] },
+        "Permit", { owner: me, spender: GUARD, value: value.toString(), nonce: an.toString(), deadline: deadline.toString() });
+      await call(c.aTok, enc.permit(me, GUARD, value, deadline, g)).catch(() => { throw new Error("the " + c.sym + " permit signature does not check out on chain"); });
+      permits.push({ asset: c.asset, value, deadline, ...g });
+    }
+    await call(GUARD, enc.multicall([enc.bySig(me, P, ps)])).catch(() => { throw new Error("the policy signature does not check out on chain"); });
+    log("Both kinds of signature check out on chain. Publishing to Nostr…");
+    const body = { v: 4, chain: CHAIN, guard: GUARD, user: me,
+      policy: { trigger: P.trigger.toString(), target: P.target.toString(), fee: P.fee, slip: P.slip, referrer: P.referrer, nonce: nonce.toString(), deadline: deadline.toString(), v: ps.v, r: ps.r, s: ps.s },
+      permits: permits.map(x => ({ asset: x.asset, value: x.value.toString(), deadline: x.deadline.toString(), v: x.v, r: x.r, s: x.s })) };
+    let sk; do { sk = crypto.getRandomValues(new Uint8Array(32)); } while (bint(sk) === 0n || bint(sk) >= SN);   // a throwaway key: the signatures inside are what count
+    const ev = await nostrEvent(sk, 30078, [["d", `aave-guard4:${CHAIN}:${me}`], ["t", "aave-guard4"], ["chain", String(CHAIN)]], JSON.stringify(body));
+    const ok = (await Promise.all(RELAYS.map(u => nostrSend(u, ev)))).filter(Boolean).length;
+    if (!ok) throw new Error("no Nostr relay accepted the sign-up; nothing was spent, try again in a minute");
+    localStorage.setItem(`ag4:${CHAIN}:${me}`, JSON.stringify({ nonce: nonce.toString(), at: Date.now(), trig, targ, ev: ev.id }));
+    log(`Protected, with signatures only: no gas spent. Published to ${ok} of ${RELAYS.length} Nostr relays (event ${ev.id.slice(0, 12)}…). Keepers read new sign-ups within about 10 minutes.`);
+  } catch (e) { log("Stopped: " + (e.message || e)); }
+  $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
+  await position(me).catch(() => {}); stats();
+}
+
+async function protectTx() {
+  const trig = Number($("iTrig").value), targ = Number($("iTarg").value);
+  if (!(trig >= 1.05 && trig <= 3)) return log("Trigger must be between 1.05 and 3.");
+  if (!(targ > trig + 0.05 && targ <= 5)) return log("Target must be at least 0.05 above the trigger and at most 5.");
+  $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
+  try {
+    await position(me);
+    if (!colls.length) throw new Error("this address has no collateral on Aave v3 " + NET.name);
+    for (const c of colls) if (c.al * 100n < c.bal * 95n) await send(c.aTok, enc.approve(GUARD, c.bal * 2n), "Approve " + c.sym);
+    await send(GUARD, enc.setPolicy(level(trig), level(targ), FEE_BPS, SLIP_BPS, refFor(me)), "Set policy");
+    log("Protected. The keeper reads new policies within about 10 minutes.");
+  } catch (e) { log("Stopped: " + (e.message || e)); }
+  $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
+  await position(me).catch(() => {}); stats();
+}
+async function protectOff() {
+  $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
+  try {
+    // one transaction: the policy off, and every signed sign-up not yet used void (the nonce moves on)
+    await send(GUARD, enc.multicall([enc.setPolicy(0, 0, 0, 0, ZERO), enc.bump()]), "Turn off");
+    localStorage.removeItem(`ag4:${CHAIN}:${me}`);
+    await position(me);
+    for (const c of colls) if (c.al > 0n) await send(c.aTok, enc.approve(GUARD, 0), "Remove approval " + c.sym);
+    log("Protection is off, signed sign-ups are void and approvals are removed.");
+  } catch (e) { log("Stopped: " + (e.message || e)); }
+  $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
+  await position(me).catch(() => {}); stats();
+}
+/** v4: the connected address's referral link and what the guard holds for it, per token, with a claim button. */
+async function earnings(u) {
+  const link = new URL(location.origin + location.pathname); link.searchParams.set("net", Object.keys(NETS).find(k => NETS[k] === NET)); link.searchParams.set("ref", u);
+  $("iRef").value = link.href; $("earnCard").hidden = false;
+  const list = words(await call(POOL, enc.reserves())).slice(2).map(addr);
+  const owed = (await Promise.all(list.map(async t => ({ t, a: words(await call(GUARD, enc.owed(u, t)))[0] })))).filter(x => x.a > 0n);
+  if (!owed.length) { $("earn").textContent = "Nothing earned yet on " + NET.name + "."; return; }
+  const rows = await Promise.all(owed.map(async x => ({ ...x, sym: await symbolOf(x.t), dec: Number(words(await call(x.t, enc.decimals()))[0]) })));
+  $("earn").innerHTML = rows.map((x, i) => `<div class="row"><span class="grow">${(Number(x.a) / 10 ** x.dec).toFixed(6)} ${x.sym}</span><button class="ghost" data-i="${i}">Claim</button></div>`).join("");
+  $("earn").querySelectorAll("button").forEach(b => b.onclick = async () => {
+    const x = rows[Number(b.dataset.i)];
+    try { await send(GUARD, enc.claimRef(x.t, me), "Claim " + x.sym); } catch (e) { log("Stopped: " + (e.message || e)); }
+    earnings(me).catch(() => {});
+  });
+}
+$("bCopy").onclick = () => { navigator.clipboard?.writeText($("iRef").value).then(() => log("Link copied."), () => log("Copy it by hand: " + $("iRef").value)); };
+$("bConnect").onclick = connect;
+$("bOn").onclick = protectSign;
+$("bTx").onclick = protectTx;
+$("bOff").onclick = protectOff;
+$("bView").onclick = () => { const v = $("iView").value.trim().toLowerCase(); if (/^0x[0-9a-f]{40}$/.test(v)) position(v).catch(e => log("Read: " + e.message)); else log("That is not an address."); };
+const qs = new URLSearchParams(location.search);
+setNet(qs.get("net") || "gnosis");
+document.getElementById("net").onchange = ev => {
+  setNet(ev.target.value);
+  const u = new URL(location.href); u.searchParams.set("net", ev.target.value); history.replaceState(null, "", u);
+  ["sPol", "sProt", "sRep", "sSlot"].forEach(id => document.getElementById(id).textContent = "…"); stats();
+  if (me) connect(); else { const v = document.getElementById("iView").value.trim().toLowerCase(); if (/^0x[0-9a-f]{40}$/.test(v)) position(v).catch(e => log("Read: " + e.message)); else document.getElementById("pos").textContent = "Not connected."; }
+};
+const q = qs.get("address");
+if (q && /^0x[0-9a-fA-F]{40}$/.test(q)) { $("iView").value = q; position(q.toLowerCase()).catch(e => log("Read: " + e.message)); }
+stats();
+// At risk now: a snapshot made by atrisk.mjs from public chain data (Borrow events + getUserAccountData), served with this page.
+fetch("atrisk.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !j.chains) return;
+  const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
+  const age = Math.round((Date.now() - Date.parse(j.at)) / 60000);
+  $("riskNote").textContent = "Aave v3 borrowers with health below " + j.maxHf + ", snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
+  $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + c.plain + '</b><span>' + c.chain + ': positions at risk, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
+  const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
+  $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + r.chain + '&address=' + r.full + '">' + r.u + '</a> · ' + r.chain + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
+  $("riskCard").hidden = false;
+}).catch(() => {});
+</script>
+</body>
+</html>

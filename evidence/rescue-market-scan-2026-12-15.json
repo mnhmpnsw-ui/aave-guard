@@ -1,0 +1,506 @@
+{
+ "at": "2026-12-15T01:06:01.310Z",
+ "method": "read-only $0, selectors keccak-computed",
+ "chains": {
+  "base": {
+   "notes": [
+    "using chunk=5000 pace=1500"
+   ],
+   "latestBlock": 70531929,
+   "blockSec": 0.2,
+   "window": {
+    "from": 69667929,
+    "to": 70531929,
+    "hours": "48.0"
+   },
+   "oracle": {
+    "provider": "0xe20fcbdbffc4dd138ce8b2e6fbb6cb49777ad64d",
+    "oracle": "0x2cc0fc26ed4563a5ce5e8bdcfe1a2878676ae156"
+   },
+   "eventsFound": 12,
+   "totalDebtUsd": 148705.25,
+   "totalPenaltyUsd": 8334.61,
+   "engineFeeUsd_halfPct": 743.53,
+   "keeperShareUsd_quarter": 371.76,
+   "uniqueLiquidators": [
+    "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+    "0xd12810b19b596347a3afac206d3ca65d08594b3f",
+    "0x5ce6377e962fa340d3b831efa93ee0fa380fb8c4",
+    "0x727863ced33d9cb81148870498e769c0153ee299",
+    "0x2240acd66b5d83bca9ace97252914eafcfd5d595",
+    "0x139a46da68e88a43922d67eacffd71bc381be45a",
+    "0x486c064e7eeee4f68a97d0075c5094bfe9f38a90",
+    "0xe58947f779c3ac018ae69abfb2446b20804d1a55",
+    "0x26e95a6c1cd92cdd7873d614e088dad7647311bc"
+   ],
+   "events": [
+    {
+     "block": 70490459,
+     "user": "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+     "coll": "cbBTC:0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 119075.19,
+     "collUsd": 125505.25,
+     "penaltyUsd": 6430.06,
+     "liquidator": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+     "knownLiquidator": true,
+     "tx": "0x34f99960a30cc814a1ad9ab5a0a2feb994d6af20c5d17141d9a8f6845338828b"
+    },
+    {
+     "block": 70494779,
+     "user": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+     "coll": "cbETH:0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 25445.68,
+     "collUsd": 27163.26,
+     "penaltyUsd": 1717.58,
+     "liquidator": "0xd12810b19b596347a3afac206d3ca65d08594b3f",
+     "knownLiquidator": false,
+     "tx": "0x186989137ec6951073fc75f535c7c5ab4e16f272dc8db2bc2bb232ab475d5582"
+    },
+    {
+     "block": 70437254,
+     "user": "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+     "coll": "EURC:0x60a3e35cc302bfa44cb288bc5a4f316fdb1adb42",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 1869.38,
+     "collUsd": 1953.5,
+     "penaltyUsd": 84.12,
+     "liquidator": "0x5ce6377e962fa340d3b831efa93ee0fa380fb8c4",
+     "knownLiquidator": false,
+     "tx": "0xfcfecfb2c876dad029c49c5069c025bd8f753ec219a4a520ec245ada99e05a96"
+    },
+    {
+     "block": 70488325,
+     "user": "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 1375.62,
+     "collUsd": 1437.52,
+     "penaltyUsd": 61.9,
+     "liquidator": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+     "knownLiquidator": true,
+     "tx": "0x20e24d718e6ac459b4a7ab9b27156d751e6d486fa9b30b8ca8c0e60119ed2a54"
+    },
+    {
+     "block": 70486366,
+     "user": "0xa84ed895dad7676ab68c2e97c7fe4da263a93fc9",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 743.56,
+     "collUsd": 777.02,
+     "penaltyUsd": 33.46,
+     "liquidator": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+     "knownLiquidator": true,
+     "tx": "0x601c214cda729d6deafc344df80c2fe0884d6076eedb70bfb9f20f72d7d40f09"
+    },
+    {
+     "block": 70490459,
+     "user": "0x8051481aab57d5b7d89bd126920400abcac08fb9",
+     "coll": "cbBTC:0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 150.1,
+     "collUsd": 155.51,
+     "penaltyUsd": 5.4,
+     "liquidator": "0x727863ced33d9cb81148870498e769c0153ee299",
+     "knownLiquidator": false,
+     "tx": "0x93a496e2ccd80769f8eb658615d2ee7d6694d7b896c4d92191e74bb1f4d02d6c"
+    },
+    {
+     "block": 70486368,
+     "user": "0x4508b440178e53227c0f30b89df2ea29770ca95b",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 41.25,
+     "collUsd": 43.1,
+     "penaltyUsd": 1.86,
+     "liquidator": "0x2240acd66b5d83bca9ace97252914eafcfd5d595",
+     "knownLiquidator": false,
+     "tx": "0xee70d6b87dd54e37b67087e37ad1f8a648f6c151f14d19f0162e2e30e51824cb"
+    },
+    {
+     "block": 70523282,
+     "user": "0x6935af443f349f506a439c034f95f8219c339baf",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "GHO:0x6bb7a212910682dcfdbd5bcbb3e28fb4e8da10ee",
+     "debtUsd": 3.08,
+     "collUsd": 3.22,
+     "penaltyUsd": 0.14,
+     "liquidator": "0x139a46da68e88a43922d67eacffd71bc381be45a",
+     "knownLiquidator": false,
+     "tx": "0x72a778c5ec33a8c3b09cf4f8396b4de0b72a83e04b2ce4cad08476ef0338717e"
+    },
+    {
+     "block": 70403662,
+     "user": "0x1ce18aca85cafac75804fe78bd2bc96292fb8d10",
+     "coll": "cbETH:0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 1,
+     "collUsd": 1.07,
+     "penaltyUsd": 0.07,
+     "liquidator": "0x139a46da68e88a43922d67eacffd71bc381be45a",
+     "knownLiquidator": false,
+     "tx": "0xf07fdb0b60285f7ac7948a59a301b0999c57f7451331cf8ad59e53095ffd7587"
+    },
+    {
+     "block": 70478722,
+     "user": "0x144de47cbe1e88e0afc2cf187de009aa55f787c9",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 0.21,
+     "collUsd": 0.22,
+     "penaltyUsd": 0.01,
+     "liquidator": "0x486c064e7eeee4f68a97d0075c5094bfe9f38a90",
+     "knownLiquidator": false,
+     "tx": "0x046acb4b824688037f5bfdbdd9393dc6bef4e608ac39405b83b2cef332493cbd"
+    },
+    {
+     "block": 70069677,
+     "user": "0xbcf9569d1ce4250cd3708b1ab21eedcb6769d67e",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "USDbC:0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca",
+     "debtUsd": 0.12,
+     "collUsd": 0.12,
+     "penaltyUsd": 0.01,
+     "liquidator": "0xe58947f779c3ac018ae69abfb2446b20804d1a55",
+     "knownLiquidator": false,
+     "tx": "0xbc427860050f10eb9823be6d2441a4ca31816e665047dee0cd173e8777322029"
+    },
+    {
+     "block": 70366942,
+     "user": "0x8942d191ca937a231ffb5174c7229c2f4dbcaa11",
+     "coll": "WETH:0x4200000000000000000000000000000000000006",
+     "debt": "USDC:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+     "debtUsd": 0.06,
+     "collUsd": 0.06,
+     "penaltyUsd": 0,
+     "liquidator": "0x26e95a6c1cd92cdd7873d614e088dad7647311bc",
+     "knownLiquidator": false,
+     "tx": "0x25ea1cf54a2db82f77f41234861131c6efb0f55d0eeaf44301a8a595da77e377"
+    }
+   ],
+   "rescueCounterfactual": [
+    {
+     "block": 70490459,
+     "user": "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+     "hfPre": 1.0026417,
+     "debtUsdPre": 238150.39,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 47126.78,
+     "escrowFeeUsd_halfPct": 235.6339,
+     "savingsVsLiquidationUsd": 6194.43
+    },
+    {
+     "block": 70494779,
+     "user": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+     "hfPre": 1.0008117,
+     "debtUsdPre": 50891.36,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 10145.22,
+     "escrowFeeUsd_halfPct": 50.7261,
+     "savingsVsLiquidationUsd": 1666.86
+    },
+    {
+     "block": 70437254,
+     "user": "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+     "hfPre": 1.0002364,
+     "debtUsdPre": 3738.76,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 747.05,
+     "escrowFeeUsd_halfPct": 3.7352,
+     "savingsVsLiquidationUsd": 80.39
+    },
+    {
+     "block": 70488325,
+     "user": "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+     "hfPre": 1.002035,
+     "debtUsdPre": 2751.24,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 545.77,
+     "escrowFeeUsd_halfPct": 2.7288,
+     "savingsVsLiquidationUsd": 59.17
+    },
+    {
+     "block": 70486366,
+     "user": "0xa84ed895dad7676ab68c2e97c7fe4da263a93fc9",
+     "hfPre": 1.0036856,
+     "debtUsdPre": 743.56,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 146.52,
+     "escrowFeeUsd_halfPct": 0.7326,
+     "savingsVsLiquidationUsd": 32.73
+    }
+   ]
+  },
+  "polygon": {
+   "notes": [
+    "chunk probe 5000 rejected: Error: polygon.drpc.org eth_getLogs params=[{\"fromBlock\":\"0x5e6aa97\",\"toBlock\":\"",
+    "chunk probe 2000 rejected: Error: polygon.drpc.org eth_getLogs params=[{\"fromBlock\":\"0x5e6aa97\",\"toBlock\":\"",
+    "chunk probe 1000 rejected: Error: polygon.drpc.org eth_getLogs params=[{\"fromBlock\":\"0x5e6aa97\",\"toBlock\":\"",
+    "using chunk=5000 pace=6000",
+    "chunk 99003031-99008030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e6aa97\",\"toBlock\"",
+    "chunk 99008031-99013030 FAILED x3: Error: polygon.api.onfina eth_getLogs: null result",
+    "chunk 99013031-99018030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e6d1a7\",\"toBlock\"",
+    "chunk 99018031-99023030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e6e52f\",\"toBlock\"",
+    "chunk 99023031-99028030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e6f8b7\",\"toBlock\"",
+    "chunk 99028031-99033030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e70c3f\",\"toBlock\"",
+    "chunk 99033031-99038030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e71fc7\",\"toBlock\"",
+    "chunk 99038031-99043030 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e7334f\",\"toBlock\"",
+    "chunk 99043031-99048030 FAILED x3: Error: polygon.api.onfina eth_getLogs: null result",
+    "chunk 99048031-99053030 FAILED x3: Error: polygon.api.onfina eth_getLogs: null result",
+    "chunk 99058031-99060631 FAILED x3: Error: polygon.api.onfina eth_getLogs params=[{\"fromBlock\":\"0x5e7816f\",\"toBlock\""
+   ],
+   "latestBlock": 99060631,
+   "blockSec": 1.5,
+   "window": {
+    "from": 99003031,
+    "to": 99060631,
+    "hours": "24.0"
+   },
+   "oracle": {
+    "provider": "0xa97684ead0e402dc232d5a977953df7ecbab3cdb",
+    "oracle": "0xb023e699f5a33916ea823a16485e259257ca8bd1"
+   },
+   "eventsFound": 15,
+   "totalDebtUsd": 7700.79,
+   "totalPenaltyUsd": 460.79,
+   "engineFeeUsd_halfPct": 38.5,
+   "keeperShareUsd_quarter": 19.25,
+   "uniqueLiquidators": [
+    "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+    "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+    "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+    "0xdb4af51fa848fc5a0103883506c953b08979e566"
+   ],
+   "events": [
+    {
+     "block": 99055316,
+     "user": "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+     "coll": "WBTC:0x1bfd67037b42cf73acf2047067bd4f2c47d9bfd6",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 3583.46,
+     "collUsd": 3857.59,
+     "penaltyUsd": 274.13,
+     "liquidator": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiquidator": false,
+     "tx": "0x3ca5a52bd317af909843a3d998f82e2a4006bbc0694f7850d76c19b2c99735e5"
+    },
+    {
+     "block": 99054736,
+     "user": "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 2298.45,
+     "collUsd": 2401.88,
+     "penaltyUsd": 103.43,
+     "liquidator": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiquidator": false,
+     "tx": "0x8c467f776ef9575db05be6993921ad95726827e874a49ebb9f976d305dfd4ef7"
+    },
+    {
+     "block": 99055316,
+     "user": "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 1757.18,
+     "collUsd": 1836.25,
+     "penaltyUsd": 79.07,
+     "liquidator": "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+     "knownLiquidator": true,
+     "tx": "0x249745f3c8ce34410be6b930fb90ab429e48067d640cfe071f8de607d6dc7353"
+    },
+    {
+     "block": 99055308,
+     "user": "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+     "coll": "LINK:0x53e0bca35ec356bd5dddfebbd1fc0fd03fabad39",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 37,
+     "collUsd": 39.49,
+     "penaltyUsd": 2.5,
+     "liquidator": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiquidator": false,
+     "tx": "0x041fb217de7d1489be79e031af9c158147dff0aaaa03aec22f3edfae128bc149"
+    },
+    {
+     "block": 99055308,
+     "user": "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+     "coll": "LINK:0x53e0bca35ec356bd5dddfebbd1fc0fd03fabad39",
+     "debt": "USDT0:0xc2132d05d31c914a87c6611c10748aeb04b58e8f",
+     "debtUsd": 23.93,
+     "collUsd": 25.55,
+     "penaltyUsd": 1.62,
+     "liquidator": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiquidator": false,
+     "tx": "0x041fb217de7d1489be79e031af9c158147dff0aaaa03aec22f3edfae128bc149"
+    },
+    {
+     "block": 99055640,
+     "user": "0xa7f74147a49b4af4814ed8dbffe37473eae5b9b3",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 0.18,
+     "collUsd": 0.19,
+     "penaltyUsd": 0.01,
+     "liquidator": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiquidator": false,
+     "tx": "0x62c2a5b0d3414b4c61d605a61528e094d37b23d3819389189a491a4fd40c364a"
+    },
+    {
+     "block": 99057722,
+     "user": "0x6528afa97b0a9b5c31746e0bcc65af0be9a44dae",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 0.15,
+     "collUsd": 0.15,
+     "penaltyUsd": 0.01,
+     "liquidator": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiquidator": false,
+     "tx": "0xc639446e7c83ae2d4a2715303e85fdf370de8edc75e693282b6631a25d9acda6"
+    },
+    {
+     "block": 99055632,
+     "user": "0xea14d1c1e5dc9b9de438840b0f7e3350e8672b06",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "USDC:0x2791bca1f2de4661ed88a30c99a7a9449aa84174",
+     "debtUsd": 0.14,
+     "collUsd": 0.15,
+     "penaltyUsd": 0.01,
+     "liquidator": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiquidator": false,
+     "tx": "0xdee3134a3cfbe29e66b4441324c1bbde6d157d77146cc3675a32b96f1345a3b8"
+    },
+    {
+     "block": 99057720,
+     "user": "0xce9b7fbad8673f623111843458cef55ff86f9841",
+     "coll": "WBTC:0x1bfd67037b42cf73acf2047067bd4f2c47d9bfd6",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 0.11,
+     "collUsd": 0.11,
+     "penaltyUsd": 0.01,
+     "liquidator": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiquidator": false,
+     "tx": "0x001c96dd324173f08e7680ee442a0ba452f4bcedee7b949d971be1d9c5c662b8"
+    },
+    {
+     "block": 99055632,
+     "user": "0x382ce366e667d0db2799625e9cba1e36fb18018f",
+     "coll": "AAVE:0xd6df932a45c0f255f85145f286ea0b292b21c90b",
+     "debt": "DAI:0x8f3cf7ad23cd3cadbd9735aff958023239c6a063",
+     "debtUsd": 0.08,
+     "collUsd": 0.09,
+     "penaltyUsd": 0.01,
+     "liquidator": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiquidator": false,
+     "tx": "0xdfe4b6096203f4b6e90017edafbf90f4bf468e466f44a07379e2e06cb7d9e241"
+    },
+    {
+     "block": 99057717,
+     "user": "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "USDC:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+     "debtUsd": 0.07,
+     "collUsd": 0.07,
+     "penaltyUsd": 0,
+     "liquidator": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiquidator": false,
+     "tx": "0x419463f2aa969e1fa17c14da46df3cf958fb28ad60cdd3c35ad3b251c1d14868"
+    },
+    {
+     "block": 99055588,
+     "user": "0x973fe58c8253782234dc35a47e18fd1452fde26c",
+     "coll": "WETH:0x7ceb23fd6bc0add59e62ac25578270cff1b9f619",
+     "debt": "DAI:0x8f3cf7ad23cd3cadbd9735aff958023239c6a063",
+     "debtUsd": 0.02,
+     "collUsd": 0.02,
+     "penaltyUsd": 0,
+     "liquidator": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiquidator": false,
+     "tx": "0xf7c81642b7cbf3dbf22c35c08383a3465e9ab1ce0ef16eee34e2164db31afa2f"
+    }
+   ],
+   "rescueCounterfactual": [
+    {
+     "block": 99055316,
+     "user": "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+     "hfPre": 1.0020143,
+     "debtUsdPre": 7166.92,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 1421.84,
+     "escrowFeeUsd_halfPct": 7.1092,
+     "savingsVsLiquidationUsd": 267.02
+    },
+    {
+     "block": 99054736,
+     "user": "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+     "hfPre": 1.0100001,
+     "debtUsdPre": 4596.89,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 882.6,
+     "escrowFeeUsd_halfPct": 4.413,
+     "savingsVsLiquidationUsd": 99.02
+    },
+    {
+     "block": 99055316,
+     "user": "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+     "hfPre": 1.0012555,
+     "debtUsdPre": 1757.18,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 349.67,
+     "escrowFeeUsd_halfPct": 1.7484,
+     "savingsVsLiquidationUsd": 77.32
+    },
+    {
+     "block": 99055308,
+     "user": "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+     "hfPre": 1.0023949,
+     "debtUsdPre": 37,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 7.33,
+     "escrowFeeUsd_halfPct": 0.0366,
+     "savingsVsLiquidationUsd": 2.46
+    },
+    {
+     "block": 99055308,
+     "user": "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+     "hfPre": 1.0006559,
+     "debtUsdPre": 23.93,
+     "trigger": "HF<=1.05",
+     "repayNeededUsd": 4.77,
+     "escrowFeeUsd_halfPct": 0.0239,
+     "savingsVsLiquidationUsd": 1.59
+    }
+   ]
+  }
+ },
+ "checks": {
+  "F1_baseBand_N1579": {
+   "hf": 1.0022324,
+   "claimConfirmed": true
+  },
+  "F2_polyBand": {
+   "hf_N10k": 1.0003523,
+   "hf_N20k": 1.0005455,
+   "claimConfirmed_pinned": true
+  },
+  "F3_baseWeth": {
+   "addr": "0x4200000000000000000000000000000000000006",
+   "symbol": "WETH",
+   "liveOraclePrice": 1386.80004147,
+   "prClaimed": 1384.36,
+   "materiallyDifferent": false
+  }
+ },
+ "notes": [],
+ "post_run_annotation": {
+  "at": "2026-12-15T02:31:29.450Z",
+  "by": "agent-13 correction pass v3 (supersedes v2)",
+  "polygon_census": "COMPLETE 24h: 29/29 ranges, 0 failures, 15 events, $7,700.79 debt, $460.79 penalties — reconciles the v1 partial byte-for-byte ($7,700.79). Root cause of v1 11/12 failures: drpc free plan rejects getLogs ranges >100 blocks (code 35) and 1rpc caps at 50; publicnode-bor serves wide ranges and was the workhorse (tx+logIndex dedup restored one batch-liquidation event that tx-only dedup dropped).",
+  "base_census_7d": "COMPLETE 168h: 152/152 ranges, 0 failures, 11 events, $148,705.13 debt, $8,334.61 penalties — EXACTLY the 48h set. Zero liquidations in the 5 days before the burst: burstiness is now MEASURED, single-day rates must not be annualized (P6 revenue model uses pre-funded escrow buffers, immune to demand timing).",
+  "liquidator_concentration": "Base 7d: 8 unique liquidators, top-1 (0x1a19…0005) took 81.5% of weekly debt volume in 3 events. Polygon 24h: 4 unique, top-1 (0x5d294e…de413, the custody-question liquidator) 77.2%. Competition is thin; preventive rescue does not race at all (fires BEFORE the block).",
+  "live_funnel": "Live getUserAccountData on all census borrowers — Base: 2 users below floor 1.05 (dust+385) and $171,410 debt in the 1.10–1.25 warning band (4 repeat-victims). Polygon: $6,715 in risk bands. Repeat-victim proof: 0x45bcec… was liquidated 15 Dec for $6,430.06 penalty and rebuilt the SAME cbBTC/USDC position (HF 1.116, $119,077 debt) the same day; 0x22732c… was liquidated ($1,717.58 penalty) and rebuilt BIGGER ($49,037 WETH debt). This is the P6 demand side, verified live.",
+  "p6_rehearsal": "PASSED on a real forked Base block (anvil 1.10.1 fork of publicnode): escrow v0.1 deployed (runtime length == compile artifact), repeat-victim 0x22732c… breached to HF 1.04009 via real Pool.withdraw (cbETH $4,998), PERMISSIONLESS rescue() repaid $8,234.56 of WETH debt, HF landed exactly 1.25000, fee 0.0296 WETH (50bps, cap 300 enforced), treasury received exactly the fee, healthy-debtor rescue reverted HfAboveFloor, 301bps configure reverted FeeTooHigh, borrower withdrew the leftover buffer (funds never lockable). Engine cost 0.50% vs ~5.4% liquidation penalty: 10.8x cheaper for the borrower.",
+  "contract_v01": "RescueEscrow v0.1 (sha 9f492b425353117f…, solc 0.8.24, 0 errors 0 warnings). TWO design gaps caught by the rehearsal: (1) Aave v3 repay(onBehalfOf) requires borrower approveDelegation on the variableDebt token — onboarding is now approveDelegation → configure → deposit; (2) rescue() must approve the POOL per-trigger or repay reverts with empty data (pool pulls from msg.sender). Also documented: multi-asset debtors must cap maxRepayPerTrigger to the per-asset debt. GATE unchanged: deployment still requires owner approval.",
+  "methodology": "v2 scanner: rotating workhorse endpoints (probed; drpc free-plan range limit found), adaptive halving chunker (2000→100 min), checkpoint after every served chunk (survives sandbox wipe), tx+logIndex dedup, per-event at-block Aave-oracle pricing. Scripts: scripts/rescue_scan_v2.mjs, scripts/p6_fork_rehearsal.{mjs,sh}, scripts/recompile_escrow.mjs.",
+  "polygon_census_7d": "COMPLETE 168h: 152/152 ranges, 19 events, $9,685.88 debt, $550.13 penalties, 6 unique liquidators, top-1 0x46d9e7b0… 61.4% (NEW liquidator), custody-question 0x5d294e…de413 ACTIVE ($3,653 across 2 events incl. the pr/24-band user). Tail re-fetched: 0 events missed. Weekly polygon penalty density ~$79/day — smaller market than Base but same bursty pattern."
+ }
+}

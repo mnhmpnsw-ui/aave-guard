@@ -1,0 +1,853 @@
+{
+ "at": "2026-12-15T03:03:38.680Z",
+ "method": "v2: rotating 3-4 EP, adaptive halving chunker, checkpointed, tx-deduped",
+ "stages": {
+  "poly24": {
+   "finishedAt": "2026-12-15T01:41:52.873Z",
+   "chain": "polygon",
+   "window": {
+    "from": 99003031,
+    "to": 99060631,
+    "hours": 24
+   },
+   "blockSec": 1.5,
+   "eventsFound": 15,
+   "totalDebtUsd": 7700.79,
+   "totalPenaltyUsd": 460.79,
+   "engineFeeUsd_halfPct": 38.5,
+   "keeperShareUsd_quarter": 19.25,
+   "failedRanges": [],
+   "notes": [],
+   "concentration": {
+    "uniqueLiquidators": 4,
+    "rows": [
+     {
+      "liquidator": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+      "events": 4,
+      "debtUsd": 5942.84
+     },
+     {
+      "liquidator": "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+      "events": 1,
+      "debtUsd": 1757.18
+     },
+     {
+      "liquidator": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+      "events": 6,
+      "debtUsd": 0.45
+     },
+     {
+      "liquidator": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+      "events": 4,
+      "debtUsd": 0.32
+     }
+    ],
+    "top1DebtShare": 0.7717,
+    "hhiDebt": 0.6476
+   },
+   "users": [
+    "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+    "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+    "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+    "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+    "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+    "0xa7f74147a49b4af4814ed8dbffe37473eae5b9b3",
+    "0x6528afa97b0a9b5c31746e0bcc65af0be9a44dae",
+    "0xea14d1c1e5dc9b9de438840b0f7e3350e8672b06",
+    "0xce9b7fbad8673f623111843458cef55ff86f9841",
+    "0x382ce366e667d0db2799625e9cba1e36fb18018f",
+    "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+    "0x973fe58c8253782234dc35a47e18fd1452fde26c",
+    "0x6d86a73a7511523671f2d44811945ffc3143a714",
+    "0xaf1239f5296620626dbb3251deeff6063ec250de"
+   ],
+   "events": [
+    {
+     "block": 99055316,
+     "tx": "0x3ca5a52bd317af909843a3d998f82e2a4006bbc0694f7850d76c19b2c99735e5",
+     "user": "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+     "coll": "WBTC",
+     "debt": "USDC",
+     "debtUsd": 3583.46,
+     "penaltyUsd": 274.13,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99054736,
+     "tx": "0x8c467f776ef9575db05be6993921ad95726827e874a49ebb9f976d305dfd4ef7",
+     "user": "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 2298.45,
+     "penaltyUsd": 103.43,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99055316,
+     "tx": "0x249745f3c8ce34410be6b930fb90ab429e48067d640cfe071f8de607d6dc7353",
+     "user": "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 1757.18,
+     "penaltyUsd": 79.07,
+     "liq": "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+     "knownLiq": true
+    },
+    {
+     "block": 99055308,
+     "tx": "0x041fb217de7d1489be79e031af9c158147dff0aaaa03aec22f3edfae128bc149",
+     "user": "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+     "coll": "LINK",
+     "debt": "USDC",
+     "debtUsd": 37,
+     "penaltyUsd": 2.5,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99055308,
+     "tx": "0x041fb217de7d1489be79e031af9c158147dff0aaaa03aec22f3edfae128bc149",
+     "user": "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+     "coll": "LINK",
+     "debt": "USDT0",
+     "debtUsd": 23.93,
+     "penaltyUsd": 1.62,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99055640,
+     "tx": "0x62c2a5b0d3414b4c61d605a61528e094d37b23d3819389189a491a4fd40c364a",
+     "user": "0xa7f74147a49b4af4814ed8dbffe37473eae5b9b3",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.18,
+     "penaltyUsd": 0.01,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057722,
+     "tx": "0xc639446e7c83ae2d4a2715303e85fdf370de8edc75e693282b6631a25d9acda6",
+     "user": "0x6528afa97b0a9b5c31746e0bcc65af0be9a44dae",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.15,
+     "penaltyUsd": 0.01,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    },
+    {
+     "block": 99055632,
+     "tx": "0xdee3134a3cfbe29e66b4441324c1bbde6d157d77146cc3675a32b96f1345a3b8",
+     "user": "0xea14d1c1e5dc9b9de438840b0f7e3350e8672b06",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.14,
+     "penaltyUsd": 0.01,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057720,
+     "tx": "0x001c96dd324173f08e7680ee442a0ba452f4bcedee7b949d971be1d9c5c662b8",
+     "user": "0xce9b7fbad8673f623111843458cef55ff86f9841",
+     "coll": "WBTC",
+     "debt": "USDC",
+     "debtUsd": 0.11,
+     "penaltyUsd": 0.01,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    },
+    {
+     "block": 99055632,
+     "tx": "0xdfe4b6096203f4b6e90017edafbf90f4bf468e466f44a07379e2e06cb7d9e241",
+     "user": "0x382ce366e667d0db2799625e9cba1e36fb18018f",
+     "coll": "AAVE",
+     "debt": "DAI",
+     "debtUsd": 0.08,
+     "penaltyUsd": 0.01,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057717,
+     "tx": "0x419463f2aa969e1fa17c14da46df3cf958fb28ad60cdd3c35ad3b251c1d14868",
+     "user": "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.07,
+     "penaltyUsd": 0,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    },
+    {
+     "block": 99055588,
+     "tx": "0xf7c81642b7cbf3dbf22c35c08383a3465e9ab1ce0ef16eee34e2164db31afa2f",
+     "user": "0x973fe58c8253782234dc35a47e18fd1452fde26c",
+     "coll": "WETH",
+     "debt": "DAI",
+     "debtUsd": 0.02,
+     "penaltyUsd": 0,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99055640,
+     "tx": "0x05c386e47175dc6a081446bf760d6b37dc069fe9869c8447cf3c9c51f6dd73bf",
+     "user": "0x6d86a73a7511523671f2d44811945ffc3143a714",
+     "coll": "WETH",
+     "debt": "USDT0",
+     "debtUsd": 0.01,
+     "penaltyUsd": 0,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99055515,
+     "tx": "0xf8f9a69cccb06f674f4cc2aa274ffc63360f8c8787650ade6d80bb19dc55e92f",
+     "user": "0xaf1239f5296620626dbb3251deeff6063ec250de",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.01,
+     "penaltyUsd": 0,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057814,
+     "tx": "0xd39f2f31ac3ca0d8ce3a0d475fa8c15c7d5d05940a913bd4694951dc757d20ea",
+     "user": "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0,
+     "penaltyUsd": 0,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    }
+   ]
+  },
+  "base7d": {
+   "finishedAt": "2026-12-15T01:45:31.153Z",
+   "chain": "base",
+   "window": {
+    "from": 70240915,
+    "to": 70543315,
+    "hours": 168
+   },
+   "blockSec": 2,
+   "eventsFound": 11,
+   "totalDebtUsd": 148705.13,
+   "totalPenaltyUsd": 8334.61,
+   "engineFeeUsd_halfPct": 743.53,
+   "keeperShareUsd_quarter": 371.76,
+   "failedRanges": [],
+   "notes": [],
+   "concentration": {
+    "uniqueLiquidators": 8,
+    "rows": [
+     {
+      "liquidator": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+      "events": 3,
+      "debtUsd": 121194.37
+     },
+     {
+      "liquidator": "0xd12810b19b596347a3afac206d3ca65d08594b3f",
+      "events": 1,
+      "debtUsd": 25445.68
+     },
+     {
+      "liquidator": "0x5ce6377e962fa340d3b831efa93ee0fa380fb8c4",
+      "events": 1,
+      "debtUsd": 1869.38
+     },
+     {
+      "liquidator": "0x727863ced33d9cb81148870498e769c0153ee299",
+      "events": 1,
+      "debtUsd": 150.1
+     },
+     {
+      "liquidator": "0x2240acd66b5d83bca9ace97252914eafcfd5d595",
+      "events": 1,
+      "debtUsd": 41.25
+     },
+     {
+      "liquidator": "0x139a46da68e88a43922d67eacffd71bc381be45a",
+      "events": 2,
+      "debtUsd": 4.08
+     },
+     {
+      "liquidator": "0x486c064e7eeee4f68a97d0075c5094bfe9f38a90",
+      "events": 1,
+      "debtUsd": 0.21
+     },
+     {
+      "liquidator": "0x26e95a6c1cd92cdd7873d614e088dad7647311bc",
+      "events": 1,
+      "debtUsd": 0.06
+     }
+    ],
+    "top1DebtShare": 0.815,
+    "hhiDebt": 0.6937
+   },
+   "users": [
+    "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+    "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+    "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+    "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+    "0xa84ed895dad7676ab68c2e97c7fe4da263a93fc9",
+    "0x8051481aab57d5b7d89bd126920400abcac08fb9",
+    "0x4508b440178e53227c0f30b89df2ea29770ca95b",
+    "0x6935af443f349f506a439c034f95f8219c339baf",
+    "0x1ce18aca85cafac75804fe78bd2bc96292fb8d10",
+    "0x144de47cbe1e88e0afc2cf187de009aa55f787c9",
+    "0x8942d191ca937a231ffb5174c7229c2f4dbcaa11"
+   ],
+   "events": [
+    {
+     "block": 70490459,
+     "tx": "0x34f99960a30cc814a1ad9ab5a0a2feb994d6af20c5d17141d9a8f6845338828b",
+     "user": "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+     "coll": "cbBTC",
+     "debt": "USDC",
+     "debtUsd": 119075.19,
+     "penaltyUsd": 6430.06,
+     "liq": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+     "knownLiq": true
+    },
+    {
+     "block": 70494779,
+     "tx": "0x186989137ec6951073fc75f535c7c5ab4e16f272dc8db2bc2bb232ab475d5582",
+     "user": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+     "coll": "cbETH",
+     "debt": "USDC",
+     "debtUsd": 25445.68,
+     "penaltyUsd": 1717.58,
+     "liq": "0xd12810b19b596347a3afac206d3ca65d08594b3f",
+     "knownLiq": false
+    },
+    {
+     "block": 70437254,
+     "tx": "0xfcfecfb2c876dad029c49c5069c025bd8f753ec219a4a520ec245ada99e05a96",
+     "user": "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+     "coll": "EURC",
+     "debt": "USDC",
+     "debtUsd": 1869.38,
+     "penaltyUsd": 84.12,
+     "liq": "0x5ce6377e962fa340d3b831efa93ee0fa380fb8c4",
+     "knownLiq": false
+    },
+    {
+     "block": 70488325,
+     "tx": "0x20e24d718e6ac459b4a7ab9b27156d751e6d486fa9b30b8ca8c0e60119ed2a54",
+     "user": "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 1375.62,
+     "penaltyUsd": 61.9,
+     "liq": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+     "knownLiq": true
+    },
+    {
+     "block": 70486366,
+     "tx": "0x601c214cda729d6deafc344df80c2fe0884d6076eedb70bfb9f20f72d7d40f09",
+     "user": "0xa84ed895dad7676ab68c2e97c7fe4da263a93fc9",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 743.56,
+     "penaltyUsd": 33.46,
+     "liq": "0x1a19a7efc4ff70c6330eec58c2a75d3134d00005",
+     "knownLiq": true
+    },
+    {
+     "block": 70490459,
+     "tx": "0x93a496e2ccd80769f8eb658615d2ee7d6694d7b896c4d92191e74bb1f4d02d6c",
+     "user": "0x8051481aab57d5b7d89bd126920400abcac08fb9",
+     "coll": "cbBTC",
+     "debt": "USDC",
+     "debtUsd": 150.1,
+     "penaltyUsd": 5.4,
+     "liq": "0x727863ced33d9cb81148870498e769c0153ee299",
+     "knownLiq": false
+    },
+    {
+     "block": 70486368,
+     "tx": "0xee70d6b87dd54e37b67087e37ad1f8a648f6c151f14d19f0162e2e30e51824cb",
+     "user": "0x4508b440178e53227c0f30b89df2ea29770ca95b",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 41.25,
+     "penaltyUsd": 1.86,
+     "liq": "0x2240acd66b5d83bca9ace97252914eafcfd5d595",
+     "knownLiq": false
+    },
+    {
+     "block": 70523282,
+     "tx": "0x72a778c5ec33a8c3b09cf4f8396b4de0b72a83e04b2ce4cad08476ef0338717e",
+     "user": "0x6935af443f349f506a439c034f95f8219c339baf",
+     "coll": "WETH",
+     "debt": "GHO",
+     "debtUsd": 3.08,
+     "penaltyUsd": 0.14,
+     "liq": "0x139a46da68e88a43922d67eacffd71bc381be45a",
+     "knownLiq": false
+    },
+    {
+     "block": 70403662,
+     "tx": "0xf07fdb0b60285f7ac7948a59a301b0999c57f7451331cf8ad59e53095ffd7587",
+     "user": "0x1ce18aca85cafac75804fe78bd2bc96292fb8d10",
+     "coll": "cbETH",
+     "debt": "USDC",
+     "debtUsd": 1,
+     "penaltyUsd": 0.07,
+     "liq": "0x139a46da68e88a43922d67eacffd71bc381be45a",
+     "knownLiq": false
+    },
+    {
+     "block": 70478722,
+     "tx": "0x046acb4b824688037f5bfdbdd9393dc6bef4e608ac39405b83b2cef332493cbd",
+     "user": "0x144de47cbe1e88e0afc2cf187de009aa55f787c9",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.21,
+     "penaltyUsd": 0.01,
+     "liq": "0x486c064e7eeee4f68a97d0075c5094bfe9f38a90",
+     "knownLiq": false
+    },
+    {
+     "block": 70366942,
+     "tx": "0x25ea1cf54a2db82f77f41234861131c6efb0f55d0eeaf44301a8a595da77e377",
+     "user": "0x8942d191ca937a231ffb5174c7229c2f4dbcaa11",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.06,
+     "penaltyUsd": 0,
+     "liq": "0x26e95a6c1cd92cdd7873d614e088dad7647311bc",
+     "knownLiq": false
+    }
+   ]
+  },
+  "funnel": {
+   "at": "2026-12-15T01:45:52.887Z",
+   "method": "live getUserAccountData at latest for census borrowers (dedup, cap 70/chain)",
+   "chains": {
+    "base": {
+     "sampled": 12,
+     "errors": 0,
+     "bands": {
+      "critical_lt105": {
+       "n": 2,
+       "debtUsd": 385.33
+      },
+      "high_105_110": {
+       "n": 0,
+       "debtUsd": 0
+      },
+      "warn_110_125": {
+       "n": 4,
+       "debtUsd": 171410.02
+      },
+      "safe_ge125": {
+       "n": 1,
+       "debtUsd": 13.17
+      }
+     },
+     "topAtRisk": [
+      {
+       "user": "0x6935af443f349f506a439c034f95f8219c339baf",
+       "hf": 1.025531,
+       "debtUsd": 0.28,
+       "lt": 0.84
+      },
+      {
+       "user": "0xa84ed895dad7676ab68c2e97c7fe4da263a93fc9",
+       "hf": 1.045659,
+       "debtUsd": 385.05,
+       "lt": 0.84
+      },
+      {
+       "user": "0x45bcec2825c4762a3d8854392c354e05812ccdf6",
+       "hf": 1.11611,
+       "debtUsd": 119076.99,
+       "lt": 0.8362
+      },
+      {
+       "user": "0x8ba5836966eb2f67c5e9e59573d8dbf5705b8d86",
+       "hf": 1.118251,
+       "debtUsd": 1375.64,
+       "lt": 0.8399
+      },
+      {
+       "user": "0x22732c901c0c46128b418ae30b7b53fb95d18b38",
+       "hf": 1.134794,
+       "debtUsd": 49088.01,
+       "lt": 0.93
+      },
+      {
+       "user": "0xeb6b72d7c7607eaf8096dadf5b2c2fbf0d326b6d",
+       "hf": 1.180719,
+       "debtUsd": 1869.38,
+       "lt": 0.78
+      }
+     ]
+    },
+    "poly": {
+     "sampled": 12,
+     "errors": 0,
+     "bands": {
+      "critical_lt105": {
+       "n": 2,
+       "debtUsd": 0.11
+      },
+      "high_105_110": {
+       "n": 1,
+       "debtUsd": 833.74
+      },
+      "warn_110_125": {
+       "n": 3,
+       "debtUsd": 5881.69
+      },
+      "safe_ge125": {
+       "n": 2,
+       "debtUsd": 0.06
+      }
+     },
+     "topAtRisk": [
+      {
+       "user": "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+       "hf": 0.79313,
+       "debtUsd": 0.02,
+       "lt": 0.83
+      },
+      {
+       "user": "0xce9b7fbad8673f623111843458cef55ff86f9841",
+       "hf": 1.034505,
+       "debtUsd": 0.09,
+       "lt": 0.8111
+      },
+      {
+       "user": "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+       "hf": 1.089779,
+       "debtUsd": 833.74,
+       "lt": 0.8299
+      },
+      {
+       "user": "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+       "hf": 1.115688,
+       "debtUsd": 2298.07,
+       "lt": 0.8299
+      },
+      {
+       "user": "0x973fe58c8253782234dc35a47e18fd1452fde26c",
+       "hf": 1.138753,
+       "debtUsd": 0.02,
+       "lt": 0.78
+      },
+      {
+       "user": "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+       "hf": 1.164952,
+       "debtUsd": 3583.6,
+       "lt": 0.78
+      }
+     ]
+    }
+   }
+  },
+  "poly7d": {
+   "finishedAt": "2026-12-15T03:03:38.680Z",
+   "chain": "polygon",
+   "window": {
+    "from": 98763111,
+    "to": 99065511,
+    "hours": 168
+   },
+   "blockSec": 2,
+   "eventsFound": 19,
+   "totalDebtUsd": 9685.88,
+   "totalPenaltyUsd": 550.13,
+   "engineFeeUsd_halfPct": 48.43,
+   "keeperShareUsd_quarter": 24.21,
+   "failedRanges": [],
+   "notes": [
+    "chunk 99065426-99065511 FAILED: null"
+   ],
+   "concentration": {
+    "uniqueLiquidators": 6,
+    "rows": [
+     {
+      "liquidator": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+      "events": 4,
+      "debtUsd": 5942.84
+     },
+     {
+      "liquidator": "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+      "events": 2,
+      "debtUsd": 3653.31
+     },
+     {
+      "liquidator": "0x23947c546b3cadd0275ed2eedb2a47a90ce5cb35",
+      "events": 1,
+      "debtUsd": 88.54
+     },
+     {
+      "liquidator": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+      "events": 6,
+      "debtUsd": 0.45
+     },
+     {
+      "liquidator": "0xc1c0ef811ff865098c6807f1cf44b3af69ebb703",
+      "events": 2,
+      "debtUsd": 0.42
+     },
+     {
+      "liquidator": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+      "events": 4,
+      "debtUsd": 0.32
+     }
+    ],
+    "top1DebtShare": 0.6136,
+    "hhiDebt": 0.5188
+   },
+   "users": [
+    "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+    "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+    "0x90adb2af2118e0065816a29623320a473000402f",
+    "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+    "0xaa0c0976a9863969add87a66515ce464c8018c67",
+    "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+    "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+    "0xcb65ce4cd2b66df7ef8c2d9d1a711fd220ab7aca",
+    "0xc6d6b46266adb9f7acedce42cd3a3cf3c0f98f24",
+    "0xa7f74147a49b4af4814ed8dbffe37473eae5b9b3",
+    "0x6528afa97b0a9b5c31746e0bcc65af0be9a44dae",
+    "0xea14d1c1e5dc9b9de438840b0f7e3350e8672b06",
+    "0xce9b7fbad8673f623111843458cef55ff86f9841",
+    "0x382ce366e667d0db2799625e9cba1e36fb18018f",
+    "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+    "0x973fe58c8253782234dc35a47e18fd1452fde26c",
+    "0x6d86a73a7511523671f2d44811945ffc3143a714",
+    "0xaf1239f5296620626dbb3251deeff6063ec250de"
+   ],
+   "events": [
+    {
+     "block": 99055316,
+     "tx": "0x3ca5a52bd317af909843a3d998f82e2a4006bbc0694f7850d76c19b2c99735e5",
+     "user": "0x4262f8bb5bd9ad132782d2a7279b532a1dc6bcbf",
+     "coll": "WBTC",
+     "debt": "USDC",
+     "debtUsd": 3583.46,
+     "penaltyUsd": 274.13,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99054736,
+     "tx": "0x8c467f776ef9575db05be6993921ad95726827e874a49ebb9f976d305dfd4ef7",
+     "user": "0x756dd1333ddc7dafbbce6916f90d66e2bbab887d",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 2298.45,
+     "penaltyUsd": 103.43,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 98955041,
+     "tx": "0x866e0a18dd0f6f5bb0a7cd184f54719480b5f4d83a34f86654de2aced383b0e6",
+     "user": "0x90adb2af2118e0065816a29623320a473000402f",
+     "coll": "USDC",
+     "debt": "DAI",
+     "debtUsd": 1896.14,
+     "penaltyUsd": 85.33,
+     "liq": "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+     "knownLiq": true
+    },
+    {
+     "block": 99055316,
+     "tx": "0x249745f3c8ce34410be6b930fb90ab429e48067d640cfe071f8de607d6dc7353",
+     "user": "0xa8c628c1d57d5b0c1cab6eabfc9e7bafa7976816",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 1757.18,
+     "penaltyUsd": 79.07,
+     "liq": "0x5d294e2558f1c610a563a0ec03c2160e5c0de413",
+     "knownLiq": true
+    },
+    {
+     "block": 98895394,
+     "tx": "0x8c7e3ecf227d6cd2197c13da5d71909c8477e03c287fec9c683672e11969606e",
+     "user": "0xaa0c0976a9863969add87a66515ce464c8018c67",
+     "coll": "DAI",
+     "debt": "DAI",
+     "debtUsd": 88.54,
+     "penaltyUsd": 3.98,
+     "liq": "0x23947c546b3cadd0275ed2eedb2a47a90ce5cb35",
+     "knownLiq": false
+    },
+    {
+     "block": 99055308,
+     "tx": "0x041fb217de7d1489be79e031af9c158147dff0aaaa03aec22f3edfae128bc149",
+     "user": "0x7f95d5b2ae15da8611c88ae5a33537c65c0f52ee",
+     "coll": "LINK",
+     "debt": "USDC",
+     "debtUsd": 37,
+     "penaltyUsd": 2.5,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99055308,
+     "tx": "0x041fb217de7d1489be79e031af9c158147dff0aaaa03aec22f3edfae128bc149",
+     "user": "0x0dd401fc590b95ccbedea99c27d5687cf2e2e3cd",
+     "coll": "LINK",
+     "debt": "USDT0",
+     "debtUsd": 23.93,
+     "penaltyUsd": 1.62,
+     "liq": "0x46d9e7b0e42b88de193be9eca69d1567af1295d3",
+     "knownLiq": false
+    },
+    {
+     "block": 99063482,
+     "tx": "0x10631230428684ec78786153eb23a8a8f637968c197144b519247a5bf9a05c9c",
+     "user": "0xcb65ce4cd2b66df7ef8c2d9d1a711fd220ab7aca",
+     "coll": "WPOL",
+     "debt": "USDC",
+     "debtUsd": 0.21,
+     "penaltyUsd": 0.01,
+     "liq": "0xc1c0ef811ff865098c6807f1cf44b3af69ebb703",
+     "knownLiq": false
+    },
+    {
+     "block": 99063548,
+     "tx": "0x0cb312d0acf2dbc56070ab02e09f751f7833072b373f1b2f8646881f7564942d",
+     "user": "0xc6d6b46266adb9f7acedce42cd3a3cf3c0f98f24",
+     "coll": "WPOL",
+     "debt": "USDC",
+     "debtUsd": 0.21,
+     "penaltyUsd": 0.01,
+     "liq": "0xc1c0ef811ff865098c6807f1cf44b3af69ebb703",
+     "knownLiq": false
+    },
+    {
+     "block": 99055640,
+     "tx": "0x62c2a5b0d3414b4c61d605a61528e094d37b23d3819389189a491a4fd40c364a",
+     "user": "0xa7f74147a49b4af4814ed8dbffe37473eae5b9b3",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.18,
+     "penaltyUsd": 0.01,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057722,
+     "tx": "0xc639446e7c83ae2d4a2715303e85fdf370de8edc75e693282b6631a25d9acda6",
+     "user": "0x6528afa97b0a9b5c31746e0bcc65af0be9a44dae",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.15,
+     "penaltyUsd": 0.01,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    },
+    {
+     "block": 99055632,
+     "tx": "0xdee3134a3cfbe29e66b4441324c1bbde6d157d77146cc3675a32b96f1345a3b8",
+     "user": "0xea14d1c1e5dc9b9de438840b0f7e3350e8672b06",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.14,
+     "penaltyUsd": 0.01,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057720,
+     "tx": "0x001c96dd324173f08e7680ee442a0ba452f4bcedee7b949d971be1d9c5c662b8",
+     "user": "0xce9b7fbad8673f623111843458cef55ff86f9841",
+     "coll": "WBTC",
+     "debt": "USDC",
+     "debtUsd": 0.11,
+     "penaltyUsd": 0.01,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    },
+    {
+     "block": 99055632,
+     "tx": "0xdfe4b6096203f4b6e90017edafbf90f4bf468e466f44a07379e2e06cb7d9e241",
+     "user": "0x382ce366e667d0db2799625e9cba1e36fb18018f",
+     "coll": "AAVE",
+     "debt": "DAI",
+     "debtUsd": 0.08,
+     "penaltyUsd": 0.01,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057717,
+     "tx": "0x419463f2aa969e1fa17c14da46df3cf958fb28ad60cdd3c35ad3b251c1d14868",
+     "user": "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.07,
+     "penaltyUsd": 0,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    },
+    {
+     "block": 99055588,
+     "tx": "0xf7c81642b7cbf3dbf22c35c08383a3465e9ab1ce0ef16eee34e2164db31afa2f",
+     "user": "0x973fe58c8253782234dc35a47e18fd1452fde26c",
+     "coll": "WETH",
+     "debt": "DAI",
+     "debtUsd": 0.02,
+     "penaltyUsd": 0,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99055640,
+     "tx": "0x05c386e47175dc6a081446bf760d6b37dc069fe9869c8447cf3c9c51f6dd73bf",
+     "user": "0x6d86a73a7511523671f2d44811945ffc3143a714",
+     "coll": "WETH",
+     "debt": "USDT0",
+     "debtUsd": 0.01,
+     "penaltyUsd": 0,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99055515,
+     "tx": "0xf8f9a69cccb06f674f4cc2aa274ffc63360f8c8787650ade6d80bb19dc55e92f",
+     "user": "0xaf1239f5296620626dbb3251deeff6063ec250de",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0.01,
+     "penaltyUsd": 0,
+     "liq": "0xfef4b0f860cdb96e673effe4bcec615dd4f6d771",
+     "knownLiq": false
+    },
+    {
+     "block": 99057814,
+     "tx": "0xd39f2f31ac3ca0d8ce3a0d475fa8c15c7d5d05940a913bd4694951dc757d20ea",
+     "user": "0x101ab78314d79cca963adc595d1db901e9f9ba03",
+     "coll": "WETH",
+     "debt": "USDC",
+     "debtUsd": 0,
+     "penaltyUsd": 0,
+     "liq": "0xdb4af51fa848fc5a0103883506c953b08979e566",
+     "knownLiq": false
+    }
+   ],
+   "tailCheck": {
+    "at": "2026-12-15T03:04:42.503Z",
+    "from": 99065426,
+    "to": 99065566,
+    "events": 0,
+    "note": "the 86-block tail under the old 100-block chunk floor re-fetched directly: 0 events — census gap-free; chunk floor lowered to 1 in rescue_scan_v2.mjs for future runs"
+   }
+  }
+ }
+}
