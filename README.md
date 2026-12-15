@@ -36,16 +36,16 @@ Older versions stay deployed and keep working for anyone already signed up there
 ## What the contract enforces
 
 - Nothing happens to an address without a policy, or while its health is above its trigger.
-- Collateral taken ≤ the oracle value of the debt repaid × (1 + fee + slippage).
+- Collateral taken ≤ the oracle value of the debt repaid (plus Aave's flash-loan premium) × (1 + fee + slippage). With the page's settings (fee 0.5%, slippage 1%) the borrower's cost is at most that premium plus 1.5%.
 - Swaps go only to the two routers fixed at deployment.
 - Health after ≥ target, and ≤ target × 1.10, so a keeper cannot over-repay to inflate its fee.
 - Only the network's Aave pool, fixed at deployment; one protection at a time.
-- Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper, half to the treasury. The cap in code is 3%; the page uses 0.5%.
+- Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper. With a referrer, a quarter is held for the referrer and the rest goes to the treasury; with no referrer the treasury takes half. The cap in code is 3%; the page uses 0.5%.
 - A policy signature works once (a per-borrower nonce), only for this guard on this network, and only until its deadline. Changing any field breaks it.
 - The keeper slot: anyone may `bid(epoch)` for an hour (epoch = unix time / 3600). While a borrower is in the upper half of the band under their trigger, only that hour's holder may protect them; below the halfway line between 1 and the trigger, anyone may. A new bid beats the last by at least 5%; an outbid keeper pulls its coins back with `refund()`; after the hour, `claim(epoch)` sends the winning bid to the treasury.
 - The treasury: anyone may call `sweep(asset)` to supply its balance to Aave for the treasury; only its fixed owner may withdraw, and only to itself.
 - There are no owner functions on the guard, no upgrades and no pause.
-- Off: `multicall([setPolicy(pool, 0, 0, 0, 0), bumpNonce()])` turns the policy off and voids every signed sign-up not yet used (the page's off button).
+- Off: `multicall([setPolicy(pool, 0, 0, 0, 0, address(0)), bumpNonce()])` turns the policy off and voids every signed sign-up not yet used (the page's off button).
 
 ## Limits
 
