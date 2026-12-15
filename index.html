@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AaveGuard · liquidation protection for Aave v3 on Gnosis, Polygon and Base, signed up with signatures only</title>
-<meta name="description" content="Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. Deleverages you before liquidators do, for at most 0.5% of the debt repaid. Sign up with wallet signatures only, no gas. Verified contract, one page, no server.">
+<meta name="description" content="Opt-in liquidation protection for Aave v3 borrowers on Gnosis, Polygon and Base. Deleverages you before liquidators do, for a fee of at most 0.5% of the debt repaid plus the swap cost. Sign up with wallet signatures only, no gas. Verified contract, one page, no server.">
 <style>
 :root{--bg:#0f1115;--card:#171a21;--line:#262b36;--fg:#e8eaf0;--mute:#9aa3b2;--ok:#3ecf8e;--warn:#f5a524;--bad:#f0616d;--acc:#6ea8fe}
 @media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--card:#fff;--line:#e3e6eb;--fg:#15181e;--mute:#5d6675;--ok:#11875a;--warn:#a15c00;--bad:#c22f3c;--acc:#1f5fd6}}
@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
 <div class="card">
   <h2>What it does</h2>
   <p>When your health factor drops under a level you choose, a keeper flash-borrows your debt asset, repays part of your debt, takes back only the matching part of your collateral, and sells it. You end at the health factor you chose, without a liquidation.</p>
-  <p>A liquidation takes a 5–10% bonus on everything it seizes. A protection costs the swap (usually well under 0.1%) plus a fee of at most 0.5% of the debt repaid, and the fee is paid only out of the surplus.</p>
+  <p>A liquidation takes a 5–10% bonus on everything it seizes. A protection costs the swap plus a fee of at most 0.5% of the debt repaid, and the fee is paid only out of the surplus. With this page's settings (0.5% fee, 1% slippage limit) the contract caps the two together at 1.5% of the debt repaid, on top of Aave's flash-loan premium.</p>
   <p class="mute">Live example on Gnosis, 9 Dec 2026: a borrower at health 1.40 was brought to 1.905. The fee was 0.0065 USDC.e and gas cost about $0.000005 (<a href="https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333" target="_blank" rel="noopener">tx</a>).</p>
 </div>
 
@@ -95,7 +95,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
     <div><label>Protect me when health falls below</label><input id="iTrig" type="number" step="0.01" min="1.05" max="3" value="1.15"></div>
     <div><label>…and bring it back to</label><input id="iTarg" type="number" step="0.01" min="1.1" max="5" value="1.5"></div>
   </div>
-  <p class="mute">Fee 0.5% of the debt repaid, slippage limit 1%. Your wallet asks for signatures, not transactions: the policy, then one permit per collateral token, limited to twice its current balance (interest makes it grow). Valid for a year. No gas.</p>
+  <p class="mute">Fee at most 0.5% of the debt repaid, slippage limit 1% (at most 1.5% together, plus Aave's flash-loan premium). Your wallet asks for signatures, not transactions: the policy, then one permit per collateral token, limited to twice its current balance (interest makes it grow). Valid for a year. No gas.</p>
   <div class="row" style="margin-top:8px"><button id="bOn">Protect me (signatures only)</button><button class="ghost" id="bTx">…with transactions instead</button><button class="ghost" id="bOff">Turn protection off</button></div>
 </div>
 
