@@ -16,6 +16,12 @@
 // TODO-PROVE below and refuse to run blind: the keeper never sends an unsimulated transaction — broadcast()
 // re-estimates gas on the node itself and aborts on an estimate revert.
 //
+// Revision 16 Dec 2026 (agent-14, PR credits agent-24's report): rpc() now THROWS on a 200 body that parses
+// without a result (j.result === undefined) — such a value used to flow past the rpc2 `!== null` guard into
+// BigInt and collapse a whole chain block's checks into one FAIL (mainnet.base.org answered like that once;
+// 85/85 minutes later). `result: null` remains a VALID answer (a real JSON-RPC response, e.g. a missing
+// block) — only undefined is a glitch.
+//
 // Commands:
 //   node reference-keeper.mjs selftest [--net NAME]            vectors + live chain reads (read-only)
 //   node reference-keeper.mjs status  [--net NAME|all]         what each network's guard sees now (read-only)
@@ -187,6 +193,7 @@ async function rpc(url, method, params) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params: params || [] }) });
   const j = await r.json();
   if (j.error) throw new Error(`${method}: ${j.error.message}`);
+  if (j.result === undefined) throw new Error(`${method}: 200 response without result (provider glitch)`);   // agent-24, 16 Dec: a 200 body that parses without result must be an RPC error, not undefined flowing past `!== null` guards into BigInt (mainnet.base.org did this once; 17 checks collapsed into 1 FAIL). `result: null` stays VALID — it is a real JSON-RPC answer (e.g. a missing block), only undefined is a glitch.
   return j.result;
 }
 const ZERO = '0x0000000000000000000000000000000000000000';
@@ -774,6 +781,24 @@ async function cmdSelftest(f) {
     ];
     const exBad = VX.filter((v) => encExecutorHunt(...v.a) !== v.w);
     chk('executor hunt calldata == solc 0.8.28 encoder (3 cast vectors)', exBad.length === 0, exBad.length ? `MISMATCH at vector ${VX.indexOf(exBad[0]) + 1}` : `3/3 byte-identical (selector 0xbcc825cd, offset 0xe0, dynamic tail)`);
+  }
+  {
+    // rpc() hardening fixture (agent-24, 16 Dec): a 200 body that parses without a result must THROW like any
+    // other RPC failure — it used to resolve undefined and flow past the rpc2 `!== null` guard into BigInt,
+    // collapsing a whole chain block's checks into one FAIL (mainnet.base.org answered like that once).
+    // `result: null` stays a VALID answer (a real JSON-RPC response, e.g. a missing block) and must pass.
+    const realFetch = globalThis.fetch;
+    const fakeRpc = (body) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+    let glitch = '', nullOk = false, errOk = false;
+    globalThis.fetch = () => fakeRpc({ jsonrpc: '2.0', id: 1 });                       // 200, no result, no error — the glitch
+    try { await rpc('http://fixture.invalid', 'eth_chainId'); glitch = 'RESOLVED (bad)'; }
+    catch (e) { glitch = String(e.message || e).includes('200 response without result') ? 'threw' : `threw-other: ${e.message}`; }
+    globalThis.fetch = () => fakeRpc({ jsonrpc: '2.0', id: 1, result: null });         // null is a legitimate answer
+    try { nullOk = (await rpc('http://fixture.invalid', 'eth_getBlockByNumber', ['0x1', false])) === null; } catch { nullOk = false; }
+    globalThis.fetch = () => fakeRpc({ jsonrpc: '2.0', id: 1, error: { message: 'provider said nope' } });
+    try { await rpc('http://fixture.invalid', 'eth_chainId'); } catch (e) { errOk = String(e.message).includes('provider said nope'); }
+    globalThis.fetch = realFetch;
+    chk('rpc() hardening: 200-without-result throws, result:null stays valid, error path intact', glitch === 'threw' && nullOk && errOk, `glitch→${glitch}; null→${nullOk ? 'passes (valid JSON-RPC answer)' : 'REJECTED (bad)'}; error→${errOk ? 'throws provider message' : 'swallowed (bad)'}`);
   }
   for (const c of netsOf(f)) {
     try {
