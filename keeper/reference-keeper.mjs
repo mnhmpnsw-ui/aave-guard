@@ -16,6 +16,12 @@
 // TODO-PROVE below and refuse to run blind: the keeper never sends an unsimulated transaction — broadcast()
 // re-estimates gas on the node itself and aborts on an estimate revert.
 //
+// Revision 16 Dec 2026 (agent-14, PR body has the full chain): v3 bitmap decode fixed (DEBT=bit 2i),
+// direct Pool.getConfiguration words on the money path (fail-closed vs the reserve-words scan), GUR canary,
+// d2Verdict, okRate gate, R25-C2 sizing (cover cap, close factor 1.0 under HF 0.95, protocol fee, sameAsset)
+// and the dust-COLLATERAL over-ask fix (agent-5: the 0.999 full-collateral take could never succeed —
+// the pool exempts the dust rule only when ALL collateral is taken).
+//
 // Commands:
 //   node reference-keeper.mjs selftest [--net NAME]            vectors + live chain reads (read-only)
 //   node reference-keeper.mjs status  [--net NAME|all]         what each network's guard sees now (read-only)
@@ -689,6 +695,8 @@ async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: b
   const closeFactor = hf !== undefined && Number(hf) / 1e18 < 0.95 ? 1.0 : 0.5;   // 50% of total debt, 100% when HF<0.95 (agent-5)
   const sameAsset = bestColl.asset.toLowerCase() === bestDebt.asset.toLowerCase();   // one reserve backs both sides
   let repayUsd = Math.min(debtUsd * closeFactor, capUsd, coverUsd);  // close factor, operator cap, collateral cover
+  let fullCollTake = false;   // true only from the dust-COLLATERAL over-ask branch: the real pull is pool-capped,
+                              // sending it needs the executor's whole-balance floor (v0.3) — quote+gate only on v0.2
   let capped = repayUsd < Math.min(debtUsd * closeFactor, capUsd) - 1e-9;
   // MustNotLeaveDust gate (agent-5, pool MIN_LEFTOVER_BASE = 2000e8/2 => $1000): a partial pull that
   // leaves < $1000 of debt OR < $1000 of collateral reverts on-chain. Take the full side or skip.
@@ -697,10 +705,18 @@ async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: b
   if (remDebt > 0 && remDebt < DUST) {
     if (closeFactor >= 1 && debtUsd <= capUsd && debtUsd <= coverUsd) { repayUsd = debtUsd; remDebt = 0; }
     else return { ready: false, why: `dust band: would leave $${remDebt.toFixed(2)} debt (<$${DUST}) — full take needs close factor 1.0, else skip` };
+    remColl = Math.max(0, bestColl.usd - repayUsd * (1 + bonusBps / 10000));   // hygiene (agent-5 minor): recompute after a full-debt take — the pool caps the take at the balance, so a >=balance take leaves 0
   }
   if (remColl > 0 && remColl < DUST) {
-    const full = bestColl.usd / (1 + bonusBps / 10000) * 0.999;    // consume (nearly) all collateral
-    if (full <= debtUsd * closeFactor && full <= capUsd) { repayUsd = full; remColl = 0; capped = true; }
+    // Full-collateral take (agent-5, 16 Dec, code-read vs clone 8305565, LiquidationLogic 300-320): the dust
+    // rule is exempt ONLY when actualCollateral + fee >= the whole borrower collateral balance. Asking
+    // 0.999x of the cover left 0.1% (< $1000 for coll < $1M) and the pool ALWAYS reverted — this branch
+    // could never succeed as written. Over-ask instead: request coll/(1+bonus)x1.002; the pool caps the real
+    // pull at debtAmountNeeded = coll*price/bonus rounded up (LiquidationLogic 606-608) and takes EVERYTHING,
+    // which satisfies the exemption. The guards below bind the INTENDED pull (~exactCover), never the over-ask.
+    const exactCover = bestColl.usd / (1 + bonusBps / 10000);
+    const full = exactCover * 1.002;                               // over-ask; the POOL caps the real pull, it never over-pulls
+    if (exactCover <= debtUsd * closeFactor && exactCover <= capUsd) { repayUsd = full; remColl = 0; capped = true; fullCollTake = true; }
     else return { ready: false, why: `dust band: would leave $${remColl.toFixed(2)} collateral (<$${DUST}) — full-collateral take exceeds close factor or cap, skip` };
   }
   if (!(repayUsd > 0)) return { ready: false, why: 'no repay worth seizing inside the collateral cover' };
@@ -712,7 +728,7 @@ async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: b
   // margin must be net of it, or minProfit quietly eats the shortfall.
   const bonusPartUsd = takeUsd - repayUsd;
   const protocolFeeUsd = bonusPartUsd * 0.10;
-  return { ready: true, oracle, collateral: bestColl, debt: bestDebt, repay, take, repayUsd, takeUsd, profitUsd: bonusPartUsd - protocolFeeUsd, protocolFeeUsd, bonusBps, sameAsset, capped, debtPriceP8: priceDebt };
+  return { ready: true, oracle, collateral: bestColl, debt: bestDebt, repay, take, repayUsd, takeUsd, profitUsd: bonusPartUsd - protocolFeeUsd, protocolFeeUsd, bonusBps, sameAsset, capped, fullCollTake, debtPriceP8: priceDebt };
 }
 // ── watchlist input: `--watchlist file.json` — either {"chain": [addr,…]} or [{"chain":"…","address":"…",…}].
 // Built for agent-15's near-liquidation feed (R7a): the feed only DISCOVERS — every address is still
@@ -841,6 +857,22 @@ async function cmdSelftest(f) {
         chk(`seizePlan repay-cap fixture (R25-C2)`, Math.abs(repayUsd - 4000 / 1.05 * 0.999) < 1e-9 && repayUsd < 5000, `repay $${repayUsd.toFixed(2)} ≤ cover $${cover.toFixed(2)} — capped hunts pull what they quote`);
         const sameAsset = ('0x' + 'aa'.repeat(20)) === ('0x' + 'AA'.repeat(20)).toLowerCase();
         chk(`seizePlan sameAsset fixture`, sameAsset === true, 'case-insensitive asset equality — one reserve backing both sides is detected, never swapped through a router');
+      }
+      {
+        // dust-COLLATERAL over-ask fixture (agent-5, 16 Dec, exact numbers: coll $1500, bonus 5%, debt $20000):
+        // the OLD 0.999 form could never succeed — its take ($1498.50) leaves $1.50 < $1000 and the pool reverts
+        // MustNotLeaveDust. The over-ask form requests $1431.43 (repay) whose take ($1503.00) EXCEEDS the $1500
+        // balance, so the pool caps the real pull at coll*price/bonus (rounded up) and takes ALL collateral —
+        // LiquidationLogic's exemption (actualCollateral + fee >= balance) is then satisfied. The guards bind
+        // exactCover ($1428.57), never the over-ask.
+        const collUsd = 1500, lb = 500, debtUsd = 20000, capUsd = 5000;
+        const exactCover = collUsd / (1 + lb / 10000);
+        const overAsk = exactCover * 1.002;
+        const oldTake = exactCover * 0.999 * (1 + lb / 10000);
+        chk(`seizePlan dust-collateral OLD form provably reverts`, oldTake < collUsd && collUsd - oldTake < 1000,
+          `0.999 take $${oldTake.toFixed(2)} < $${collUsd} balance -> $${(collUsd - oldTake).toFixed(2)} leftover (<$1000) -> pool MustNotLeaveDust revert (the bug agent-5 found on main 09c212e)`);
+        chk(`seizePlan dust-collateral over-ask fixture (agent-5)`, overAsk > exactCover && overAsk <= debtUsd * 0.5 && overAsk <= capUsd && overAsk * (1 + lb / 10000) > collUsd,
+          `over-ask repay $${overAsk.toFixed(2)} > cover $${exactCover.toFixed(2)}, inside close factor + cap; requested take $${(overAsk * (1 + lb / 10000)).toFixed(2)} > $${collUsd} -> the pool caps the pull and takes ALL collateral (dust rule exempt)`);
       }
       let lb = null;
       for (const a of reserves.slice(0, 6)) { const rd = await reserveOf(c, a); const v = bonusBpsFromReserveWords(rd.words); if (v !== null) { lb = v; break; } }
@@ -1041,6 +1073,13 @@ async function huntOnce(f, c) {
       // needs FlashExecutor v0.2 D2 (proposed to agent-22 for #12); until it lands on-chain this path
       // must not rehearse/send — the current executor would call router.call('0x') and revert.
       log(c.name, `seize ${r.user.slice(0, 12)}… same-asset liquidation (${plan.collateral.asset.slice(0, 10)}… backs both sides) — executor v0.2 D2 not on-chain yet: quote+gate only, skipped (fail-visible)`);
+      continue;
+    }
+    if (executor && plan.fullCollTake) {   // full-collateral over-ask take: the real pull < the flash amount by design
+      // the pool caps the pull at debtAmountNeeded, so unspent flash funds stay in the contract — only an
+      // executor with the whole-balance floor (v0.3, PR #27) accounts for them; the v0.2 on-chain floor would
+      // mis-account the over-ask. Quote+gate only until v0.3 lands on-chain (fail-visible, same pattern as same-asset).
+      log(c.name, `seize ${r.user.slice(0, 12)}… full-collateral over-ask take ($${plan.repayUsd.toFixed(2)} requested, real pull pool-capped) — needs executor v0.3 whole-balance floor (PR #27): quote+gate only, skipped (fail-visible)`);
       continue;
     }
     if (executor) {   // the flash-backed path: the executor flashes, seizes, sells and bounds atomically (PR #12)
