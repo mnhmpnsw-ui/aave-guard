@@ -118,7 +118,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
 </div>
 
 <div class="card"><div id="log" class="mute">Ready.</div></div>
-<p class="mute">One static file, no server, no tracking. Reads come from public nodes of the network you pick; anything you sign goes through your own wallet.</p>
+<p class="mute">One static file, no server, no tracking. On Base, transactions also carry this project's public builder code (on-chain attribution, visible to anyone). Reads come from public nodes of the network you pick; anything you sign goes through your own wallet.</p>
 </main>
 <script>
 "use strict";
@@ -406,7 +406,10 @@ async function protectTx() {
     await position(me);
     if (!colls.length) throw new Error("this address has no collateral on Aave v3 " + NET.name);
     for (const c of colls) if (c.al * 100n < c.bal * 95n) await send(c.aTok, enc.approve(GUARD, c.bal * 2n), "Approve " + c.sym);
-    await send(GUARD, enc.setPolicy(level(trig), level(targ), FEE_BPS, SLIP_BPS, refFor(me)), "Set policy");
+    // the new policy and, in the same transaction, every older signed sign-up void (setPolicy alone does not move the nonce,
+    // so a signature already public on Nostr could have put the old levels back)
+    await send(GUARD, enc.multicall([enc.setPolicy(level(trig), level(targ), FEE_BPS, SLIP_BPS, refFor(me)), enc.bump()]), "Set policy");
+    localStorage.removeItem(`ag4:${CHAIN}:${me}`);
     log("Protected. The keeper reads new policies within about 10 minutes.");
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
