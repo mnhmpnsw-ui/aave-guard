@@ -1,0 +1,16 @@
+name: contracts
+# Runs on pull requests only: the tests of the guard and the executor. A public repository, so the minutes are free.
+on:
+  pull_request:
+    paths: ['**.sol', 'foundry.toml', '.github/workflows/contracts.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: forge test -vv
