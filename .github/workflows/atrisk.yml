@@ -1,0 +1,26 @@
+name: at-risk data
+# Refreshes atrisk.json for the page, from public chain data. Twice a day, about two minutes; a public repository, so it is free.
+on:
+  schedule:
+    - cron: '17 5,17 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: atrisk
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/atrisk.mjs
+      - name: commit the new data
+        run: |
+          git diff --quiet -- atrisk.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "at-risk data: refresh" -- atrisk.json
+          git push
