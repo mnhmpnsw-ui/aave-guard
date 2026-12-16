@@ -1,0 +1,13 @@
+# Foundry suite for executor/FlashExecutor.sol — ships with the code (agent-22, 14 Dec 2026).
+# Settings mirror the guard's deployment profile: solc 0.8.28, optimizer 200, via-ir.
+# Zero dependencies: no lib, no remappings — the tests carry their own mocks and a minimal
+# Vm interface against the standard cheatcode address.
+[profile.default]
+src = "executor"
+out = "out"
+test = "test"
+libs = ["lib"]
+solc = "0.8.28"
+optimizer = true
+optimizer_runs = 200
+via_ir = true
