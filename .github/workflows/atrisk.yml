@@ -1,11 +1,14 @@
 name: at-risk data
 # Refreshes atrisk.json for the page, from public chain data. Twice a day, about two minutes; a public repository, so it is free.
+# The page is served from the gh-pages branch, so only atrisk.json there is written. A push made with the workflow's own
+# token does not rebuild the page, so the last step asks for the build.
 on:
   schedule:
     - cron: '17 5,17 * * *'
   workflow_dispatch:
 permissions:
   contents: write
+  pages: write
 concurrency: atrisk
 jobs:
   refresh:
@@ -13,14 +16,26 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tools/atrisk.mjs
-      - name: commit the new data
+      - name: read the chains
+        run: |
+          cp site/atrisk.json atrisk.json
+          node tools/atrisk.mjs
+          cp atrisk.json site/atrisk.json
+      - name: publish the new data
+        working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git diff --quiet -- atrisk.json && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "at-risk data: refresh" -- atrisk.json
           git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
