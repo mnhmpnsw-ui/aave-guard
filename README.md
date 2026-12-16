@@ -41,7 +41,7 @@ Older versions stay deployed and keep working for anyone already signed up there
 - Health after ≥ target, and ≤ target × 1.10, so a keeper cannot over-repay to inflate its fee.
 - Only the network's Aave pool, fixed at deployment; one protection at a time.
 - Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper. With a referrer, a quarter is held for the referrer and the rest goes to the treasury; with no referrer the treasury takes half. The cap in code is 3%; the page uses 0.5%.
-- A policy signature works once (a per-borrower nonce), only for this guard on this network, and only until its deadline. Changing any field breaks it.
+- A policy signature works only for this guard on this network, and only until its deadline. Changing any field breaks it. It stops working once it is used or voided: `bumpNonce()` or the page's off button void every unused one. A policy set directly by transaction with `setPolicy` alone does not void them (the page's “with transactions instead” button sends `setPolicy` and `bumpNonce` together).
 - The keeper slot: anyone may `bid(epoch)` for an hour (epoch = unix time / 3600). While a borrower is in the upper half of the band under their trigger, only that hour's holder may protect them; below the halfway line between 1 and the trigger, anyone may. A new bid beats the last by at least 5%; an outbid keeper pulls its coins back with `refund()`; after the hour, `claim(epoch)` sends the winning bid to the treasury.
 - The treasury: anyone may call `sweep(asset)` to supply its balance to Aave for the treasury; only its fixed owner may withdraw, and only to itself.
 - There are no owner functions on the guard, no upgrades and no pause.
@@ -50,6 +50,7 @@ Older versions stay deployed and keep working for anyone already signed up there
 ## Limits
 
 - Today one keeper runs (a phone). Anyone can add another (see [KEEPER.md](KEEPER.md)). While every keeper is offline, or when a crash outruns them, you can still be liquidated.
+- If a position can reach its target only by repaying its whole debt, the protection reverts (no funds move) and the borrower stays exposed: after a full repayment Aave reports an unbounded health factor, which fails the 10% overshoot bound.
 - The code is unaudited. Use amounts you can afford to lose.
 - This is not financial advice.
 
