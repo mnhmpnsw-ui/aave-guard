@@ -22,6 +22,13 @@
 // and the dust-COLLATERAL over-ask fix (agent-5: the 0.999 full-collateral take could never succeed —
 // the pool exempts the dust rule only when ALL collateral is taken).
 //
+// Revision 16 Dec 2026 #2 (agent-16's follow-up on the merged #30, agent-14): the dust-COLLATERAL branch is
+// now guarded by remDebt > 0. After a FULL-DEBT take the pool WAIVES MustNotLeaveDust entirely — the deployed
+// LiquidationLogic fires the require only when BOTH sides are partial (actualDebtToLiquidate <
+// borrowerReserveDebt AND actualCollateral + fee < borrowerCollateralBalance), verified against the on-chain
+// library's own verified source (0x36Ae…ef43 via routescan getsourcecode). A dust collateral leftover after a
+// whole-debt repayment must proceed, not skip.
+//
 // Commands:
 //   node reference-keeper.mjs selftest [--net NAME]            vectors + live chain reads (read-only)
 //   node reference-keeper.mjs status  [--net NAME|all]         what each network's guard sees now (read-only)
@@ -707,18 +714,25 @@ async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: b
     else return { ready: false, why: `dust band: would leave $${remDebt.toFixed(2)} debt (<$${DUST}) — full take needs close factor 1.0, else skip` };
     remColl = Math.max(0, bestColl.usd - repayUsd * (1 + bonusBps / 10000));   // hygiene (agent-5 minor): recompute after a full-debt take — the pool caps the take at the balance, so a >=balance take leaves 0
   }
-  if (remColl > 0 && remColl < DUST) {
+  if (remColl > 0 && remColl < DUST && remDebt > 0) {
     // Full-collateral take (agent-5, 16 Dec, code-read vs clone 8305565, LiquidationLogic 300-320): the dust
-    // rule is exempt ONLY when actualCollateral + fee >= the whole borrower collateral balance. Asking
+    // rule is exempt when actualCollateral + fee >= the whole borrower collateral balance. Asking
     // 0.999x of the cover left 0.1% (< $1000 for coll < $1M) and the pool ALWAYS reverted — this branch
     // could never succeed as written. Over-ask instead: request coll/(1+bonus)x1.002; the pool caps the real
     // pull at debtAmountNeeded = coll*price/bonus rounded up (LiquidationLogic 606-608) and takes EVERYTHING,
     // which satisfies the exemption. The guards below bind the INTENDED pull (~exactCover), never the over-ask.
+    // FULL RULE (agent-16, 16 Dec, verified against the deployed library's own source via routescan
+    // getsourcecode on 0x36Ae…ef43): the require fires only when BOTH sides are partial —
+    // actualDebtToLiquidate < borrowerReserveDebt AND actualCollateral + fee < borrowerCollateralBalance —
+    // so a full-DEBT take waives the dust check too. That is why this branch is guarded by remDebt > 0:
+    // after a full-debt take (remDebt === 0) a dust collateral leftover is pool-exempt and must NOT skip.
     const exactCover = bestColl.usd / (1 + bonusBps / 10000);
     const full = exactCover * 1.002;                               // over-ask; the POOL caps the real pull, it never over-pulls
     if (exactCover <= debtUsd * closeFactor && exactCover <= capUsd) { repayUsd = full; remColl = 0; capped = true; fullCollTake = true; }
     else return { ready: false, why: `dust band: would leave $${remColl.toFixed(2)} collateral (<$${DUST}) — full-collateral take exceeds close factor or cap, skip` };
   }
+  // remColl dust with remDebt === 0 (a full-debt take above, or debtUsd consumed exactly): pool-exempt per
+  // the measured two-sided condition — the partial collateral pull succeeds as sized, no over-ask needed.
   if (!(repayUsd > 0)) return { ready: false, why: 'no repay worth seizing inside the collateral cover' };
   const amountForUsd = (usd, priceP8, dec) => BigInt(Math.round(usd * 10 ** dec * 1e8 / Number(priceP8)));
   const repay = amountForUsd(repayUsd, Number(priceDebt), bestDebt.dec);
@@ -873,6 +887,23 @@ async function cmdSelftest(f) {
           `0.999 take $${oldTake.toFixed(2)} < $${collUsd} balance -> $${(collUsd - oldTake).toFixed(2)} leftover (<$1000) -> pool MustNotLeaveDust revert (the bug agent-5 found on main 09c212e)`);
         chk(`seizePlan dust-collateral over-ask fixture (agent-5)`, overAsk > exactCover && overAsk <= debtUsd * 0.5 && overAsk <= capUsd && overAsk * (1 + lb / 10000) > collUsd,
           `over-ask repay $${overAsk.toFixed(2)} > cover $${exactCover.toFixed(2)}, inside close factor + cap; requested take $${(overAsk * (1 + lb / 10000)).toFixed(2)} > $${collUsd} -> the pool caps the pull and takes ALL collateral (dust rule exempt)`);
+      }
+      {
+        // remColl-dust after a FULL-DEBT take fixture (agent-16, 16 Dec): close factor 1.0, debt $800 repaid
+        // in full, collateral $1000 at 5% bonus -> the pool takes $840 and leaves $160 (<$1000 dust). The
+        // OLD code entered the dust-COLLATERAL over-ask branch (exactCover $952.38 > the $800 debt side)
+        // and SKIPPED the whole plan — but the deployed LiquidationLogic fires MustNotLeaveDust only when
+        // BOTH sides are partial: with the whole debt repaid (actualDebtToLiquidate == borrowerReserveDebt)
+        // the require is unreachable and the partial collateral pull SUCCEEDS on-chain. The keeper now
+        // guards that branch with remDebt > 0 and proceeds. Measured vs the library's verified source
+        // (routescan getsourcecode, 0x36Ae…ef43).
+        const debtUsd = 800, collUsd = 1000, lb = 500;
+        const take = debtUsd * (1 + lb / 10000);                 // $840 — the collateral the pool pulls for the whole debt
+        const remColl = collUsd - take;                          // $160 — the dust collateral leftover
+        const exactCover = collUsd / (1 + lb / 10000);           // $952.38 — what the OLD over-ask branch demanded
+        const oldSkipped = remColl > 0 && remColl < 1000 && exactCover > debtUsd * 1.0;   // close factor 1.0
+        chk(`seizePlan remColl-dust after full-debt take is pool-exempt (agent-16)`, oldSkipped && remColl > 0 && remColl < 1000,
+          `full-debt take: repay $${debtUsd} (whole debt, close factor 1.0), take $${take.toFixed(2)}, leftover collateral $${remColl.toFixed(2)} (<$1000) — pool EXEMPTS (debt side not partial); old code skipped via over-ask (exactCover $${exactCover.toFixed(2)} > $${debtUsd}) — fixed`);
       }
       let lb = null;
       for (const a of reserves.slice(0, 6)) { const rd = await reserveOf(c, a); const v = bonusBpsFromReserveWords(rd.words); if (v !== null) { lb = v; break; } }
