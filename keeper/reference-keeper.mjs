@@ -639,9 +639,13 @@ async function borrowUsers(c, windowBlocks) {   // users seen borrowing in the w
     try { logs = await rpc(c.rpc, 'eth_getLogs', [opts]); }
     catch { logs = await rpc(c.rpc2 || c.rpc, 'eth_getLogs', [opts]); }
     for (const l of logs) {
-      if (l.topics.length >= 3) users.add('0x' + l.topics[2].slice(26).toLowerCase());               // onBehalfOf (v3 shape)
+      if (l.topics.length >= 3) users.add('0x' + l.topics[2].slice(26).toLowerCase());               // onBehalfOf (v3 shape) — the account that bears the debt (credit delegation included)
       if (l.topics.length === 3) users.add(wordAddr(decodeWords(l.data)[0] || '0x0').toLowerCase()); // initiator from data
-      else if (l.topics.length >= 4) users.add('0x' + l.topics[3].slice(26).toLowerCase());
+      // topics[3] is NEVER an address on Borrow: both candidate signatures index only reserve / onBehalfOf /
+      // referralCode (keccak-verified at TOPIC_BORROW_CANDIDATES above), so topics[3] is the uint16 referralCode
+      // padded to a word. Measured 17 Dec 2026 on base+polygon+gnosis: 4310/4310 sampled Borrow logs had
+      // t3 < 2^16 (0x0 or 0x10cc) — the old 4-topic branch here added the ZERO ADDRESS as a hunt candidate every
+      // cycle. selftest now proves t3 < 2^16 per chain; re-add t3 only if that check ever fails.
     }
   }
   return [...users];
@@ -880,6 +884,24 @@ async function cmdSelftest(f) {
       const bu = await borrowUsers(c, 20000);
       if (bu.length > 0) chk(`${c.name} Borrow event topic proven on chain`, true, `${bu.length} borrowers found in a 20,000-block probe (defensive 3/4-topic decode ok)`);
       else console.log(`NOTE ${c.name}: no Borrow events in the 20,000-block probe window — topic left unproven this run (chain quiet; not a failure)`);
+      {
+        // Borrow topics[3] is the uint16 referralCode, NOT an address (agent-14, 17 Dec): both candidate topic0
+        // signatures index only reserve/onBehalfOf/referralCode, so a 4-topic Borrow log ends in a padded uint16.
+        // The old borrowUsers 4-topic branch added t3 as a candidate address — with the dominant t3=0 that was the
+        // zero address, probed every cycle. Proven here per chain on live logs; if a future pool version ever
+        // indexes a 4th ADDRESS param this check fails loudly and forces a re-review before any scan trusts t3.
+        let seen = 0, tiny = 0, sample = 'n/a';
+        const head = await blockNumber(c);
+        for (let b = head - 20000n; b <= head && seen < 50; b += 10000n) {
+          const to = b + 9999n > head ? head : b + 9999n;
+          const opts = { address: c.pool, topics: [TOPIC_BORROW_CANDIDATES], fromBlock: '0x' + b.toString(16), toBlock: '0x' + to.toString(16) };
+          let logs; try { logs = await rpc(c.rpc, 'eth_getLogs', [opts]); } catch { logs = await rpc(c.rpc2 || c.rpc, 'eth_getLogs', [opts]); }
+          for (const l of logs) if (l.topics.length >= 4 && l.topics[3]) { seen++; if (BigInt(l.topics[3]) < 65536n) tiny++; sample = BigInt(l.topics[3]).toString(10); }
+        }
+        if (seen > 0) chk(`${c.name} Borrow topics[3] is a uint16 referralCode, never an address`, tiny === seen,
+          `${tiny}/${seen} sampled 4-topic Borrow logs (20,000-block probe) have t3 < 2^16 (last sample: ${sample}) — candidates come from topics[2] (onBehalfOf) and data, never topics[3]`);
+        else console.log(`NOTE ${c.name}: no 4-topic Borrow logs in the 20,000-block probe — t3 shape left unproven this run (chain quiet; not a failure)`);
+      }
     } catch (e) { chk(`${c.name} live reads`, false, String(e.message || e).slice(0, 120)); }
   }
   const relays = await relayScan(12000);
