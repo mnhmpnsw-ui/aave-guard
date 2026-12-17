@@ -1,0 +1,44 @@
+══ fork-drill ══ AaveGuard4.protect() on a live Polygon fork, 2026-12-17T17:15:05.528Z
+  [PASS] protect calldata is byte-identical to solc’s encoder (cast vector) — dynamic-tuple pointer in place
+fork: chainId 137, head 99214788
+  [PASS] fork chain is Polygon (137)
+  [PASS] guard4.pool() is the real Aave V3 Polygon pool — 0x794a61358d…
+  guard4: routerA 0x6a000f20005980200259b80c5102003040001068 routerB 0x6131b5fae19ea4f9d964eac0408e4408b66337b5 treasury 0xc2fa16a451bcb4b626e71054da823ff22b019dba
+  oracle: WETH $1496.17, USDC $0.99982996, WMATIC $0.06039796
+  [PASS] user funded with fork-local WETH from the aToken reserve — 66.83732464 WETH
+  [PASS] pool grants borrow headroom on the fresh position — 79999.99999999 $
+  position: collBase $100000.00003419, debtBase $78400.00000179, LT 0.83, HF 1.05867347
+  [PASS] position is real and below the 1.25 trigger — HF 1.05867347
+  [PASS] variable debt is live on-chain — 78400.00000179 $
+  [PASS] policy stored: trigger 1.25, target 1.90, fee 0.5%, slip 1% — trigger 125.00000000
+  [PASS] guard may pull the collateral aToken — 0xe50fa9b3c5…
+  [PASS] HF model matches the pool itself (coll×LT/debt) — model 1.0587 vs pool 1.05867347
+  [PASS] sized repay is positive and below full debt — $62115.29 of $78400.00 debt
+══ behavior probes on the deployed guard ══
+  [PASS] guard.health() reads the same HF the pool reports — 1.0587
+  [PASS] probe: wrong pool refused with its message — reverted 'pool'
+  [PASS] probe: wrong router refused with its message — reverted 'router'
+  [PASS] route lands on the guard's own fixed router (attempt 1) — 0x6a000f2000…
+  rehearsal attempt 1: SUCCESS (repay 62125.855648 USDC ≈ $62115.29176750, take 41.86908690 WETH, quote dest 62582.436527 USDC)
+  [PASS] job sized by measured rehearsals, not by declaration — 1 iteration(s)
+══ attacks, part 1 (before the real protect) ══
+  [PASS] fake pool refused — reverted 'pool'
+  [PASS] fake router refused — reverted 'router'
+  [PASS] over-taking collateral refused — reverted 'take'
+  [PASS] over-repaying refused (flash proceeds fall short) — reverted 'short'
+══ the real protect ══
+  [PASS] protect() broadcast and mined on the fork — tx 0x99a7c1d3d9dec5ffe304304449c6e009b738ce0638d4e9eb6dda6f312950b5b2
+  [PASS] the guard emitted its own Protected event (computed on-chain)
+  [PASS] hfAfter landed in [target, target×1.10] — hfBefore 1.05867345 → hfAfter 1.91936780 (target 1.90, cap 2.09)
+  [PASS] debt actually repaid — 62256.266066 USDC
+  [PASS] collateral taken — 41.86908690 WETH
+  [PASS] keeper received exactly half the fee — 155.314639 USDC
+  [PASS] treasury received the rest (no referrer on the fork) — 155.314639 USDC
+  ── cost: 1133965 gas × 104.060124592 gwei ≈ $0.007127  |  repaid 62256.266066 USDC, fee 310.629278 USDC, take 41.86908690 WETH
+══ attacks, part 2 (after the real protect) ══
+  [PASS] healthy borrower refused — reverted 'healthy'
+  [PASS] keeper2 bought the current epoch slot on the fork — 0.001 native
+  [PASS] protecting inside a foreign slot refused — reverted 'slot'
+══ verdict ══
+  measured: 30 PASS, 0 FAIL
+  DRILL GREEN: protect() proven end-to-end on the deployed guard — live market state, real aggregator route, on-chain bounds enforced.
