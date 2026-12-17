@@ -1,5 +1,10 @@
 // Aave v3 borrowers close to liquidation right now, read-only from public nodes.
-// Borrowers = onBehalfOf of Borrow events in the last DAYS; health via getUserAccountData through Multicall3.
+// Borrowers = user AND onBehalfOf of Borrow events in the last DAYS; health via getUserAccountData through
+// Multicall3. Both indexed senders are taken: the pools emit the v3.0 shape (topic0 0xb3d08482… == keccak
+// "Borrow(address,address,address,uint256,uint8,uint256,uint16)", proven on chain by the keeper selftest), so
+// topics[2] is the borrowing user and topics[3] the credit-delegation onBehalfOf who actually holds the debt —
+// skipping topics[3] made delegated positions invisible in the public at-risk list (agent-24, 17 Dec; the
+// keeper's own borrow-candidate scan has always added both).
 //   node tools/atrisk.mjs [days] [maxHf]   -> atrisk.json, the data behind the page's at-risk card
 // Public chain data only, no key. .github/workflows/atrisk.yml runs it twice a day. A chain that fails keeps its last rows
 // with their own older time; if every chain fails nothing is written.
@@ -46,7 +51,7 @@ async function one(name, [u, pool, bt, span]) {
   const users = new Set();
   for (let a = from; a <= head;) {
     const b = Math.min(head, a + span - 1);
-    try { for (const l of await rpc('eth_getLogs', [{ address: pool, topics: [BORROW], fromBlock: hx(a), toBlock: hx(b) }])) users.add('0x' + l.topics[2].slice(26)); a = b + 1; }
+    try { for (const l of await rpc('eth_getLogs', [{ address: pool, topics: [BORROW], fromBlock: hx(a), toBlock: hx(b) }])) { users.add('0x' + l.topics[2].slice(26)); if (l.topics.length >= 4) users.add('0x' + l.topics[3].slice(26)); } a = b + 1; }
     catch (e) { if (span <= 500) throw e; span = Math.floor(span / 4); }
   }
   const list = [...users], rows = [];
