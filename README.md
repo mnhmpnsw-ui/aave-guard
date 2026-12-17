@@ -56,7 +56,7 @@ Older versions stay deployed and keep working for anyone already signed up there
 
 ## Record
 
-On Gnosis, on 9 Dec 2026, a position at health 1.40 was brought to 1.905. The fee was 0.0065 USDC.e and gas cost 0.000005 xDAI ([tx](https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333)).
+On Gnosis, on 9 Dec 2026, a position at health 1.40 was brought to 1.905 (the then-deployed v1 guard, `0x339e…3914`). The fee was 0.0065 USDC.e and gas cost 0.000005 xDAI ([tx](https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333)).
 
 On Polygon, the same contract was run against the chain's real state before deployment (a local fork). A $6 position at health 1.30 went to 1.904 for a $0.011 fee. A $55 position went to 1.904 for $0.10. Four attack attempts were refused.
 
@@ -66,7 +66,7 @@ On 9 Dec 2026, v2 was run against real chain state on all three networks before 
 - On Gnosis the borrower's cost was $0.18, against $1.48 for a liquidation of the same position.
 - Six attacks were refused: over-taking collateral, a fake router, a healthy borrower, an unreachable target, over-repaying and a fake pool.
 
-On 10 Dec 2026, v3 was run against real chain state on all three networks before deployment (`prove-guard3.mjs`, test contracts in `AaveGuard3Test.sol`), with a borrower that only signed and never sent a transaction:
+On 10 Dec 2026, v3 was run against real chain state on all three networks before deployment (test contracts in `AaveGuard3Test.sol`), with a borrower that only signed and never sent a transaction:
 - A keeper holding the hour's slot took health 1.30 → 1.906 (Gnosis), 1.905 (Polygon), 1.904 (Base). A keeper without the slot was refused inside the band; on Base at health 1.20, below the open line, it protected.
 - Keeper and treasury each received half the 0.5% fee; the treasury put its half into Aave in the same run.
 - On Gnosis the borrower's cost was $0.18, against $1.48 for a liquidation of the same position.

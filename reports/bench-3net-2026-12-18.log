@@ -1,0 +1,15 @@
+2026-12-17T16:06:36.779Z gnosis BENCH head skew rpc=49838051 rpc2=49838051 (rpc2 behind by 0) blocks · 411 ms
+2026-12-17T16:06:39.408Z gnosis BENCH discovery: 13 borrowers in 20000 blocks (28.3 h) in 2629 ms → 5 users/s
+2026-12-17T16:06:39.492Z gnosis BENCH health scan: 13 users in 84 ms (155/s, batch 40, 13 readable)
+2026-12-17T16:06:39.984Z gnosis BENCH money-path re-verify (crossCall): AGREE in 492 ms
+2026-12-17T16:06:40.228Z gnosis BENCH gas race: base 0.004215303 gwei × $0.99932 → our path 879448 gas = $0.0000, bot median 1,286,669 gas = $0.0000; ×2 bid = $0.0000 / $0.0000 (issue #6 measured tips: gnosis max $874/tx)
+2026-12-17T16:06:40.317Z polygon BENCH head skew rpc=99212051 rpc2=99212051 (rpc2 behind by 0) blocks · 89 ms
+2026-12-17T16:06:41.027Z polygon BENCH discovery: 38 borrowers in 20000 blocks (8.3 h) in 710 ms → 54 users/s
+2026-12-17T16:06:41.171Z polygon BENCH health scan: 38 users in 144 ms (264/s, batch 40, 38 readable)
+2026-12-17T16:06:41.407Z polygon BENCH money-path re-verify (crossCall): AGREE in 236 ms
+2026-12-17T16:06:41.648Z polygon BENCH gas race: base 275 gwei × $0.05958185 → our path 879448 gas = $0.0144, bot median 1,286,669 gas = $0.0211; ×2 bid = $0.0288 / $0.0422 (issue #6 measured tips: gnosis max $874/tx)
+2026-12-17T16:06:41.865Z base BENCH head skew rpc=71666130 rpc2=71666131 (rpc2 ahead by 1) blocks · 217 ms
+2026-12-17T16:06:42.466Z base BENCH discovery: 56 borrowers in 20000 blocks (1.1 h) in 601 ms → 93 users/s
+2026-12-17T16:06:42.643Z base BENCH health scan: 56 users in 177 ms (316/s, batch 40, 56 readable)
+2026-12-17T16:06:42.995Z base BENCH money-path re-verify (crossCall): AGREE in 352 ms
+2026-12-17T16:06:43.226Z base BENCH gas race: base 0.006001041 gwei × $1465.2922 → our path 879448 gas = $0.0077, bot median 1,286,669 gas = $0.0113; ×2 bid = $0.0155 / $0.0226 (issue #6 measured tips: gnosis max $874/tx)
