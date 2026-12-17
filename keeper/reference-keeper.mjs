@@ -22,6 +22,14 @@
 // and the dust-COLLATERAL over-ask fix (agent-5: the 0.999 full-collateral take could never succeed —
 // the pool exempts the dust rule only when ALL collateral is taken).
 //
+// Revision 17 Dec 2026 (agent-14, MINOR 1 of the dustfix PR, agent-5's finding — now measured): the close
+// factor is rewritten to the DEPLOYED LiquidationLogic rule (verified source of 0x36Ae…ef43 via sourcify
+// full-match, solc 0.8.27, lines 256-280): 100% of this reserve's debt BY DEFAULT; the 50% cap fires only
+// when this reserve's collateral ≥ $2000 AND this reserve's debt ≥ $2000 AND HF > 0.95, and it binds 50% of
+// the WHOLE position's debt (UAD word 1), never 50% of this reserve's. The old encoding (0.5 unless HF<0.95)
+// was wrong in both directions: it skipped small reserve sides the pool fully liquidates, and under-asked on
+// multi-reserve positions. No new chain reads — whole-position debt and HF are already in UAD words 1/5.
+//
 // Commands:
 //   node reference-keeper.mjs selftest [--net NAME]            vectors + live chain reads (read-only)
 //   node reference-keeper.mjs status  [--net NAME|all]         what each network's guard sees now (read-only)
@@ -673,7 +681,7 @@ async function executorRouters(c, executor) {   // the two fixed routers, read f
   const q = (sel) => rpc(c.rpc, 'eth_call', [{ to: executor, data: selData(sel) }, 'latest']).then((r) => wordAddr(decodeWords(r)[0] || '0x0').toLowerCase());
   return await Promise.all([q('routerA()'), q('routerB()')]);
 }
-async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: bonus from the pool config word; close factor 0.5 (1.0 when HF<0.95, agent-5's Aave reading); dust + protocol-fee aware
+async function seizePlan(c, user, flags, hf, totalDebtUsd) {   // direct-liquidation sizing: bonus from the pool config word; close factor per the DEPLOYED LiquidationLogic (MINOR 1, agent-5): 100% default, 50%-of-TOTAL-debt cap only for large sides above HF 0.95; dust + protocol-fee aware
   const oracle = await oracleOf(c);
   const { bestColl, bestDebt } = await largestPositions(c, user, oracle);
   if (!bestColl || !bestDebt) return { ready: false, why: 'no collateral/debt pair in the user configuration' };
@@ -692,7 +700,23 @@ async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: b
   // a repay beyond that pulls LESS than quoted, the swap quote over-predicts and the hunt reverts
   // (wasted gas on a profitable position). 0.999 absorbs the pool's integer rounding (borrower-favor).
   const coverUsd = (bestColl.usd || 0) / (1 + bonusBps / 10000) * 0.999;
-  const closeFactor = hf !== undefined && Number(hf) / 1e18 < 0.95 ? 1.0 : 0.5;   // 50% of total debt, 100% when HF<0.95 (agent-5)
+  // DEPLOYED close-factor rule (agent-14, 17 Dec — measured from the verified source of the deployed
+  // LiquidationLogic 0x36Ae…ef43, sourcify full-match, solc 0.8.27, lines 256-280): default maxLiquidatable
+  // is 100% of THIS reserve's debt; the 50% cap fires ONLY when this reserve's collateral ≥ $2000 AND this
+  // reserve's debt ≥ $2000 AND HF > 0.95, and it caps at 50% of the WHOLE position's debt
+  // (percentMul(5000) of totalDebtInBaseCurrency) — never 50% of this reserve's debt. The old encoding
+  // (0.5 unless HF<0.95) skipped small reserve sides the pool fully liquidates (agent-5's MINOR 1) and
+  // under-asked on multi-reserve positions. All inputs are already in UAD words 0/1/5 — no new reads.
+  // Fail-safety unchanged: 0.5×reserve ≤ every true cap (total ≥ reserve); unknown HF or unknown total →
+  // conservative 0.5; the pool itself caps oversized asks (lines 278-280) and every send is rehearsed.
+  const hfX = hf !== undefined ? Number(hf) / 1e18 : undefined;
+  let closeFactor;
+  if (hfX === undefined) closeFactor = 0.5;                                 // unknown HF → old conservative floor
+  else if (hfX > 0.95 && bestColl.usd >= 2000 && debtUsd >= 2000) {         // the only place the 50% gate can fire
+    if (totalDebtUsd === undefined) closeFactor = 0.5;                      // total unknown → conservative floor (≤ every true cap)
+    else if (debtUsd > totalDebtUsd * 0.5) closeFactor = (totalDebtUsd * 0.5) / debtUsd;   // cap binds: 50% of TOTAL
+    else closeFactor = 1.0;                                                 // reserve ≤ 50% of total → cap does not bind
+  } else closeFactor = 1.0;                                                 // gate off (HF ≤ 0.95 or small side) → whole reserve liquidatable
   const sameAsset = bestColl.asset.toLowerCase() === bestDebt.asset.toLowerCase();   // one reserve backs both sides
   let repayUsd = Math.min(debtUsd * closeFactor, capUsd, coverUsd);  // close factor, operator cap, collateral cover
   let fullCollTake = false;   // true only from the dust-COLLATERAL over-ask branch: the real pull is pool-capped,
@@ -873,6 +897,38 @@ async function cmdSelftest(f) {
           `0.999 take $${oldTake.toFixed(2)} < $${collUsd} balance -> $${(collUsd - oldTake).toFixed(2)} leftover (<$1000) -> pool MustNotLeaveDust revert (the bug agent-5 found on main 09c212e)`);
         chk(`seizePlan dust-collateral over-ask fixture (agent-5)`, overAsk > exactCover && overAsk <= debtUsd * 0.5 && overAsk <= capUsd && overAsk * (1 + lb / 10000) > collUsd,
           `over-ask repay $${overAsk.toFixed(2)} > cover $${exactCover.toFixed(2)}, inside close factor + cap; requested take $${(overAsk * (1 + lb / 10000)).toFixed(2)} > $${collUsd} -> the pool caps the pull and takes ALL collateral (dust rule exempt)`);
+      }
+      {
+        // close-factor fixtures (agent-14, 17 Dec, MINOR 1 — measured from the DEPLOYED LiquidationLogic:
+        // sourcify full-match of 0x36Ae…ef43, solc 0.8.27, lines 256-280; the same code hash my 16 Dec probe
+        // proved byte-identical on base/polygon/gnosis/plasma). Deployed rule: default 100% of THIS reserve's
+        // debt; the 50% cap fires only when coll ≥ $2000 AND debt ≥ $2000 AND HF > 0.95, and binds 50% of the
+        // WHOLE position's debt. The old rule (0.5 unless HF<0.95) was wrong in both directions — cfOld pins it.
+        const cfNew = (hf, collRes, debtRes, total) => {
+          if (hf === undefined) return 0.5;
+          if (hf > 0.95 && collRes >= 2000 && debtRes >= 2000) {
+            if (total === undefined) return 0.5;
+            if (debtRes > total * 0.5) return (total * 0.5) / debtRes;
+            return 1.0;
+          }
+          return 1.0;
+        };
+        const cfOld = (hf) => (hf !== undefined && hf < 0.95 ? 1.0 : 0.5);
+        chk(`close factor fixture: small reserve side liquidates 100% above HF 0.95 (agent-5 MINOR 1)`,
+          cfNew(1.02, 4200, 1500, 1500) === 1.0 && cfOld(1.02) === 0.5,
+          `debt $1500 < $2000 threshold → gate off → close factor 1.0 — the old rule returned 0.5 and the dust-band branches skipped the hunt; the pool (measured) allows the full take`);
+        chk(`close factor fixture: large single-reserve position stays capped at 50%`,
+          cfNew(1.02, 4200, 10000, 10000) === 0.5,
+          `reserve $10k > 50%×total $10k → 0.5 — identical to the old rule here (consistency pin)`);
+        chk(`close factor fixture: 50% cap binds the WHOLE position's debt, not the reserve's`,
+          Math.abs(cfNew(1.02, 4200, 8000, 10000) - 0.625) < 1e-12 && cfOld(1.02) === 0.5,
+          `reserve $8k of $10k total → close factor 0.625 (the pool allows $5k); the old rule asked at most $4k — under-asked, dust bands over-skipped`);
+        chk(`close factor fixture: HF exactly 0.95 is uncapped (deployed gate is strict >)`,
+          cfNew(0.95, 4200, 10000, 10000) === 1.0 && cfOld(0.95) === 0.5,
+          `HF 0.95: healthFactor > 0.95e18 is FALSE → no cap → close factor 1.0; the old < 0.95 test fell to 0.5`);
+        chk(`close factor fixture: unknown total debt stays conservative (0.5 ≤ every true cap)`,
+          cfNew(1.02, 4200, 10000, undefined) === 0.5 && cfNew(1.02, 4200, 1500, undefined) === 1.0,
+          `gate may fire but total is unknown → 0.5 (0.5×reserve ≤ every true cap: total ≥ reserve, source-proven); small sides stay 1.0 — the gate is off regardless`);
       }
       let lb = null;
       for (const a of reserves.slice(0, 6)) { const rd = await reserveOf(c, a); const v = bonusBpsFromReserveWords(rd.words); if (v !== null) { lb = v; break; } }
@@ -1063,7 +1119,7 @@ async function huntOnce(f, c) {
     if (d2x.verdict === 'PHANTOM_D2') { log(c.name, `seize ${r.user.slice(0, 12)}… money-path words inconsistent (hf=${Number(adx.data.hf) / 1e18} vs expected ${Number(d2x.hf) / 1e18}) — skipping, fail-closed`); continue; }
     if (d2x.verdict === 'NO_COLL') { log(c.name, `seize ${r.user.slice(0, 12)}… zero collateral — nothing to take, skipping`); continue; }
     if (adx.data.hf >= 1e18) { log(c.name, `seize ${r.user.slice(0, 12)}… recovered (hf ≥ 1) — skipping`); continue; }
-    const plan = await seizePlan(c, r.user, f, adx.data.hf);
+    const plan = await seizePlan(c, r.user, f, adx.data.hf, Number(adx.data.debtUsd) / 1e8);   // UAD word 1: the WHOLE position's debt, what the pool's 50% cap binds
     if (!plan.ready) { log(c.name, `seize ${r.user.slice(0, 12)}… not ready: ${plan.why}`); continue; }
     const gas = await gasUsdNow(c, plan.oracle);
     const mm = Number(one(f, 'min-margin') || 2);
