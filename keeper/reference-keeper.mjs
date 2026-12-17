@@ -505,11 +505,20 @@ async function buildAction(c, user, sized, signup) {
   return { ok: false, why: sized.ready ? 'swap route missing' : sized.why, data: null };
 }
 
+// addressOfKey — the address geth derives from a key: keccak256(X || Y)[12:] (NOT the X coordinate
+// alone: key 1 → 0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf; the X-only form gave 0xCE870B07… and
+// every nonce/gas estimate against it would be for the wrong sender — agent-11's finding, 17 Dec).
+const addressOfKey = (k) => {
+  const R = affine(mulG(k));
+  if (!R) return null;
+  return '0x' + keccak256(Buffer.concat([h2b(R[0].toString(16).padStart(64, '0')), h2b(R[1].toString(16).padStart(64, '0'))])).subarray(12).toString('hex');
+};
 // ── 12. broadcast (TODO-PROVE: never exercised against a live chain yet; refuses without --send) ──
 async function broadcast(c, keyVar, to, data) {
   const key = (process.env[keyVar] || '').replace(/^0x/, '');
   if (!/^[0-9a-fA-F]{64}$/.test(key)) throw new Error(`no usable key in $${keyVar}`);
-  const from = '0x' + affine(mulG(BigInt('0x' + key)))[0].toString(16).padStart(64, '0').slice(24);
+  const from = addressOfKey(BigInt('0x' + key));
+  if (!from) throw new Error(`key $${keyVar} does not map to a curve point — refusing`);
   const [nonce, gp, chainId] = await Promise.all([
     rpc(c.rpc, 'eth_getTransactionCount', [from, 'pending']).then(BigInt),
     rpc(c.rpc, 'eth_gasPrice').then(BigInt),
@@ -519,7 +528,12 @@ async function broadcast(c, keyVar, to, data) {
   const est = await rpc(c.rpc, 'eth_estimateGas', [{ from, to, data }, 'latest'])
     .catch((e) => { throw new Error(`eth_estimateGas reverted — refusing to send: ${String(e.message || e).slice(0, 90)}`); });
   const gasLimit = (BigInt(est) * 125n) / 100n + 50_000n;
-  const maxPrio = gp > 10n ? gp / 10n : 1n, maxFee = gp * 3n;
+  // Polygon bor refuses maxPriorityFeePerGas below ~25 gwei — floor the tip there (agent-11, measured);
+  // elsewhere keep gp/10 (min 1 wei) exactly as before.
+  const tip10 = gp / 10n;
+  const minTip = chainId === 137n ? 25_000_000_000n : 0n;
+  const maxPrio = tip10 > minTip ? tip10 : (minTip || 1n);
+  const maxFee = gp * 3n > maxPrio + gp ? gp * 3n : maxPrio + gp;   // maxFee must always cover base + tip
   const base = [encInt(chainId), encInt(nonce), encInt(maxPrio), encInt(maxFee), encInt(gasLimit), h2b(to.replace(/^0x/, '')), encInt(0), h2b(data.replace(/^0x/, '')), []];
   const unsigned = Buffer.concat([Buffer.from([0x02]), rlp(base)]);
   const { r, s, rec } = ecdsaSign(keccak256(unsigned), key);
@@ -773,6 +787,8 @@ async function cmdSelftest(f) {
     const VEC = { 1n: ['79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798', '483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8'], 2n: ['c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5', '1ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a'], 3n: ['f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9', '388f7b0f632de8140fe337e62a37f3566500a99934c2231b6cb9fd7584b8e672'] };
     const bad = Object.entries(VEC).filter(([k, [x, y]]) => { const p = affine(mulG(BigInt(k))); return !p || p[0].toString(16) !== x || p[1].toString(16) !== y; });
     chk('secp256k1 G-multiple vectors (dbl+add)', bad.length === 0, bad.length ? `mismatch at k=${bad.map(([k]) => k).join(',')}` : 'k=1,2,3 match the published curve points');
+    chk('addressOfKey vector (key 1)', (addressOfKey(1n) || '').toLowerCase() === '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf', 'keccak256(X||Y)[12:] — regression guard for the broadcast() sender bug (agent-11)');
+    chk('addressOfKey vector (key 2)', (addressOfKey(2n) || '').toLowerCase() === '0x2b5ad5c4795c026514f8317c7a215e218dccd6cf', 'second published private-key vector');
     const sk = Buffer.from(randomBytes(32)).toString('hex');
     const msg = keccak256(Buffer.from('aaveguard4 reference keeper signing test'));
     const sig = ecdsaSign(msg, sk);
@@ -1052,7 +1068,7 @@ async function huntOnce(f, c) {
     } catch (e) { log(c.name, `executor probe failed: ${String(e.message || e).slice(0, 120)} — refusing`); return; }
     const keyF = String(one(f, 'key') || '');
     if (!operator && keyF.startsWith('env:') && /^[0-9a-fA-F]{64}$/.test((process.env[keyF.slice(4)] || '').replace(/^0x/, '')))
-      operator = '0x' + affine(mulG(BigInt('0x' + process.env[keyF.slice(4)].replace(/^0x/, ''))))[0].toString(16).padStart(64, '0').slice(24);   // the address broadcast() will sign from — the key itself is never printed
+      operator = addressOfKey(BigInt('0x' + process.env[keyF.slice(4)].replace(/^0x/, ''))) || operator;   // the address broadcast() will sign from — the key itself is never printed
     if (!isAddr(operator)) log(c.name, 'executor rehearsal needs the operator address (the executor deployer): pass --operator ADDR or --key env:VAR — running quote+gate only, no rehearsal');
   }
   for (const r of flagged.slice(0, maxN)) {
