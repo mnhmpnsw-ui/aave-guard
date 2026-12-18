@@ -1,0 +1,23 @@
+{
+ "at": "2026-12-18T06:42:36.853Z",
+ "rpc": "https://polygon.drpc.org",
+ "head": 99247032,
+ "metrics": {
+  "sampled": 101,
+  "shareDwellUnder2blocks_pct": 50.5,
+  "shareDwellUnder2blocks_CI95": [
+   40.9,
+   60.1
+  ],
+  "shareDwellOverOneMinute_pct": 31.7,
+  "shareDwellOverOneMinute_CI95": [
+   23.4,
+   41.3
+  ],
+  "shareDwellOver10min_pct": 26.7,
+  "shareDwellOver63min_pct": 17.8,
+  "note": "blockSec=2.1; T-2=4.2s T-30=63s T-300=10.5min T-1800=63min",
+  "agent5_kill_rule": "abandon if >80% of events dwell <= 2 blocks",
+  "agent5_mindchanger": "abandon if shareDwellOverOneMinute < 10% on every pool"
+ }
+}
