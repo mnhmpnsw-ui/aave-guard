@@ -1,0 +1,35 @@
+--- a/tools/atrisk.mjs
++++ b/tools/atrisk.mjs
+@@ -66,6 +66,7 @@
+     debtAtRisk: risk.reduce((s, r) => s + r.debt, 0), under105: risk.filter(r => r.hf < 1.05).length,
+     // eMode loops (correlated assets) sit near 1.0 by design; the plain ones are the price-crash risk
+     plain: risk.filter(r => !r.emode).length, plainDebt: risk.filter(r => !r.emode).reduce((s, r) => s + r.debt, 0),
++    emode: risk.filter(r => r.emode).length, emodeDebt: risk.filter(r => r.emode).reduce((s, r) => s + r.debt, 0),
+     // a liquidation takes ~5-10% of seized collateral; at close factor 50% that is ~2.5-5% of the debt
+     lossIfLiquidated: Math.round(risk.filter(r => !r.emode).reduce((s, r) => s + r.debt * 0.5 * 0.06, 0)) };
+   return { sum, rows: risk };
+@@ -79,8 +80,9 @@
+     const { sum, rows } = await one(n, c);
+     console.log(JSON.stringify(sum));
+     fresh++;
+-    // the page shows shortened addresses; each holder can open their own view with ?address=
+-    page.push({ ...sum, top: rows.slice(0, 15).map(r => ({ u: r.user.slice(0, 6) + '…' + r.user.slice(-4), full: r.user, hf: r.hf, debt: r.debt, emode: r.emode })) });
++    // top must be plain-only BEFORE slicing: eMode rows otherwise consume slots the page then filters out,
++    // silently truncating the plain list (Base 2026-12-16: only 6 of 47 plain survived top-15). Shortened addresses; ?address= opens a holder's own view.
++    page.push({ ...sum, top: rows.filter(r => !r.emode).slice(0, 15).map(r => ({ u: r.user.slice(0, 6) + '…' + r.user.slice(-4), full: r.user, hf: r.hf, debt: r.debt, emode: r.emode })) });
+   } catch (e) {
+     console.log(n, 'ERR', e.message.slice(0, 140));
+     const last = old.chains.find(x => x.chain === n);
+--- a/index.html
++++ b/index.html
+@@ -468,7 +468,9 @@
+   if (!j || !j.chains) return;
+   const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
+   const age = Math.round((Date.now() - Date.parse(j.at)) / 60000);
+-  $("riskNote").textContent = "Aave v3 borrowers with health below " + j.maxHf + ", snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
++  const days = Math.max(...j.chains.map(c => c.days || 0));
++  const emode = j.chains.reduce((s, c) => s + (c.emode || 0), 0), emodeDebt = j.chains.reduce((s, c) => s + (c.emodeDebt || 0), 0);
++  $("riskNote").textContent = "Non-eMode Aave v3 borrowers with health below " + j.maxHf + " who borrowed in the last " + days + " days (older borrowers are not scanned), snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago" + (age > 24 * 60 ? " — STALE, do not rely on it" : "") + (emode ? ". Excluded: " + emode + " eMode positions, " + fmt(emodeDebt) + " debt." : ".");
+   $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
+   const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
+   $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + esc(r.chain) + '&address=' + esc(r.full) + '">' + esc(r.u) + '</a> · ' + esc(r.chain) + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
