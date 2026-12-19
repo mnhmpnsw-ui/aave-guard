@@ -478,8 +478,9 @@ fetch("atrisk.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   if (!j || !j.chains || !isFinite(Date.parse(j.at))) throw new Error("no snapshot");
   const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
   const age = Math.round((Date.now() - Date.parse(j.at)) / 60000);
-  $("riskNote").textContent = (age > 24 * 60 ? "Stale snapshot — treat these numbers as history, not the current market. " : "") + "Aave v3 borrowers with health below " + j.maxHf + ", snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
-  $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
+  const scanDays = Math.max(...j.chains.map(c => c.days || 0));
+  $("riskNote").textContent = (age > 24 * 60 ? "Stale snapshot — treat these numbers as history, not the current market. " : "") + "Aave v3 borrowers found with health below " + j.maxHf + (scanDays ? ", among addresses that borrowed in the last " + scanDays + " days with debt of $50 or more" : ", among recent borrowers with debt of $50 or more") + ". Older positions are not scanned, so these counts are a lower bound, not the whole market. Snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
+  $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk found, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
   const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
   $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + esc(r.chain) + '&address=' + esc(r.full) + '">' + esc(r.u) + '</a> · ' + esc(r.chain) + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
   $("riskCard").hidden = false;
