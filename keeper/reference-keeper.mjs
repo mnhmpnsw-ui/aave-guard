@@ -438,9 +438,11 @@ async function largestPositions(c, user, oracle) {
       }
     }
     if (j.isDebt) {
-      const bal = await balanceOf(c, res.variableDebt, user);
-      const usd = usdOf(bal);
-      if (!bestDebt || usd > bestDebt.usd) bestDebt = { asset: j.asset, debtToken: res.variableDebt, usd, dec };
+      // stable debt matters: the Pool burns both tokens on liquidation and its close-factor cap counts
+      // both (agent-24's review, 17 Dec). Variable-only remains the guard sizing basis (rateMode 2).
+      const [vb, sb] = await Promise.all([balanceOf(c, res.variableDebt, user), balanceOf(c, res.stableDebt, user)]);
+      const usd = usdOf(vb), susd = usdOf(sb);
+      if (!bestDebt || usd > bestDebt.usd) bestDebt = { asset: j.asset, debtToken: res.variableDebt, stableDebtToken: res.stableDebt, usd, stableUsd: susd, dec };
     }
   };
   for (let at = 0; at < jobs.length; at += 6) await Promise.all(jobs.slice(at, at + 6).map(runJob));
@@ -451,6 +453,7 @@ async function sizeJob(c, user, policy) {
   const ad = await accountData(c, user);
   const { bestColl, bestDebt } = await largestPositions(c, user, oracle);
   if (!bestColl || !bestDebt) return { ready: false, why: 'no collateral/debt pair in the user configuration', accountData: ad, oracle };
+  if (bestDebt.stableUsd > 0) return { ready: false, why: `stable debt $${bestDebt.stableUsd.toFixed(2)} on the repay asset — the guard repays rateMode 2 (variable) only`, accountData: ad, oracle };
   const cUsd = Number(ad.collateralUsd) / 1e8, dUsd = Number(ad.debtUsd) / 1e8;
   const lt = ad.ltAvgBps / 1e4, ltC = (bestColl.ltBps || 0) / 1e4;
   const buf = ((policy.feeBps + policy.slipBps) * 0.55) / 1e4;
@@ -712,8 +715,8 @@ async function seizePlan(c, user, flags, hf, totalDebtUsd) {   // direct-liquida
   const bonusBps = bonusDirect ?? bonusScan;
   if (bonusBps === null) return { ready: false, why: 'no liquidation bonus in the direct config word nor in the reserve words' };
   if (bonusDirect !== null && bonusScan !== null && bonusDirect !== bonusScan) return { ready: false, why: `liquidation-bonus disagreement: direct config word ${bonusDirect} vs reserve-words scan ${bonusScan} — refusing to size (fail-closed, measured fragility 16 Dec)` };
-  const [priceColl, priceDebt, debtAmt] = await Promise.all([getAssetPrice(c, oracle, bestColl.asset), getAssetPrice(c, oracle, bestDebt.asset), balanceOf(c, bestDebt.debtToken, user)]);
-  const debtUsd = Number(debtAmt) * Number(priceDebt) / 1e8 / 10 ** bestDebt.dec;
+  const [priceColl, priceDebt, debtAmt, stableAmt] = await Promise.all([getAssetPrice(c, oracle, bestColl.asset), getAssetPrice(c, oracle, bestDebt.asset), balanceOf(c, bestDebt.debtToken, user), balanceOf(c, bestDebt.stableDebtToken, user)]);
+  const debtUsd = (Number(debtAmt) + Number(stableAmt)) * Number(priceDebt) / 1e8 / 10 ** bestDebt.dec;   // the Pool's close-factor cap counts BOTH debt tokens (agent-24, 17 Dec)
   const capUsd = Number(one(flags, 'max-seize-usd') || 5000);
   // cap repay by the COLLATERAL COVER (agent-5's finding, R25-C2 measured): the pool hands
   // collateralAmount = pull×(1+bonus) and caps it by the borrower's balance of the collateral asset —
@@ -868,6 +871,7 @@ async function cmdSelftest(f) {
       const res = await reserveOf(c, probe);
       const dec = await getDecimals(c, probe), aDec = await getDecimals(c, res.aToken);
       chk(`${c.name} aTokenOf (index 8, proven)`, /^0x[0-9a-f]{40}$/i.test(res.aToken) && aDec === dec && res.variableDebt !== res.aToken, `aToken=${res.aToken.slice(0, 12)}… debtToken=${res.variableDebt.slice(0, 12)}… dec=${dec}`);
+      chk(`${c.name} debt-token words distinct (9 vs 8/10)`, /^0x[0-9a-f]{40}$/i.test(res.stableDebt) && res.stableDebt !== res.aToken && res.stableDebt !== res.variableDebt, `stableDebt=${res.stableDebt.slice(0, 12)}… (the stable-debt sizing fix reads this word)`);
       // hardening (agent-13 audit round 2): the discriminator must bind candidate→reserve, and reject non-aTokens
       const und = await chainCall(c, res.aToken, selData('UNDERLYING_ASSET_ADDRESS()')).then((x) => wordAddr(decodeWords(x)[0]).toLowerCase()).catch(() => 'revert');
       chk(`${c.name} aToken discriminator binds`, und === probe.toLowerCase(), `UNDERLYING_ASSET_ADDRESS(aToken)=${und.slice(0, 12)}… == reserve ✓`);
@@ -884,6 +888,17 @@ async function cmdSelftest(f) {
       chk(`${c.name} gas-token price`, gpx > 0n, `${c.gasToken.slice(0, 10)}… = $${Number(gpx) / 1e8}/unit of gas`);
       const cid2 = c.rpc2 ? await rpc(c.rpc2, 'eth_chainId').catch(() => null) : null;
       chk(`${c.name} rpc2 cross-check provider`, cid2 !== null && BigInt(cid2) === BigInt(c.chainId), `${c.rpc2} → chainId ${cid2 ? BigInt(cid2) : 'no answer'}`);
+      // provider-repoint canary (agent-24, 17 Dec): the money path follows the provider's getPool()
+      // blindly; pin the OFFICIAL market id per network so a retarget fails the selftest loudly.
+      {
+        const prov = wordAddr(decodeWords(await chainCall(c, c.pool, selData('ADDRESSES_PROVIDER()')))[0]);
+        const midRaw = await chainCall(c, prov, selData('getMarketId()')).catch(() => null);
+        const wds = midRaw ? decodeWords(midRaw) : [];
+        const len = wds.length >= 2 ? Number(BigInt(wds[1])) : 0;
+        const mid = wds.length >= 2 ? Buffer.from(wds.slice(2).map((x) => x.slice(2)).join('').slice(0, len * 2), 'hex').toString('utf8') : null;
+        const want = { 100: 'Aave V3 Gnosis Market', 137: 'Polygon Aave Market', 8453: 'Aave V3 BASE Market' }[Number(c.chainId)];
+        chk(`${c.name} official market (provider repoint canary)`, mid === want, `getMarketId()="${mid}" (expected "${want}")`);
+      }
       const ad = await accountData(c, '0x000000000000000000000000000000000000dEaD');
       const hfDead = BigInt(decodeWords(await guardHealth(c, '0x000000000000000000000000000000000000dEaD'))[0] || '0x0');
       chk(`${c.name} health consistency`, ad.hf === hfDead, `pool.getUserAccountData hf == guard.health (${ad.hf === (1n << 256n) - 1n ? 'MAX: collateral without debt' : ad.hf})`);
