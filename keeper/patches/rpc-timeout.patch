@@ -1,0 +1,36 @@
+diff --git a/keeper/reference-keeper.mjs b/keeper/reference-keeper.mjs
+index a993c1c..a8053bc 100644
+--- a/keeper/reference-keeper.mjs
++++ b/keeper/reference-keeper.mjs
+@@ -190,7 +190,13 @@ const TOPIC_POLICYSET = keccakHex(Buffer.from('PolicySet(address,address,uint256
+ // ── 5. rpc ──
+ let rpcId = 0;
+ async function rpc(url, method, params) {
+-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params: params || [] }) });
++  // Hard timeout: a slow provider must fail closed fast, never hang the keeper past the
++  // liquidation window (measured 19 Dec 2026: selftest hung >110 s with no timeout while
++  // direct eth_blockNumber answered in 0.3-0.4 s; polygon.drpc.org took 12.5 s).
++  let r;
++  try {
++    r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params: params || [] }), signal: AbortSignal.timeout(8000) });
++  } catch (e) { throw new Error(`${method} @ ${new URL(url).host}: ${e.name === 'TimeoutError' ? 'timeout after 8s' : e.message}`); }
+   const j = await r.json();
+   if (j.error) throw new Error(`${method}: ${j.error.message}`);
+   return j.result;
+@@ -471,7 +477,7 @@ async function paraSwapRoute(c, guard, job) {   // job: {collateral, debt, take,
+   const UA = { 'user-agent': 'aaveguard-reference-keeper' };
+   const q = `https://api.velora.xyz/prices?side=SELL&network=${c.chainId}` +
+     `&srcToken=${job.collateral}&destToken=${job.debt}&amount=${job.take}&srcDecimals=${job.decColl}&destDecimals=${job.decDebt}`;
+-  const r = await fetch(q, { headers: UA });
++  const r = await fetch(q, { headers: UA, signal: AbortSignal.timeout(10000) });
+   if (!r.ok) throw new Error(`velora quote HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`);
+   const { priceRoute } = await r.json();
+   if (!priceRoute?.contractAddress) throw new Error('velora quote returned no priceRoute');
+@@ -479,6 +485,7 @@ async function paraSwapRoute(c, guard, job) {   // job: {collateral, debt, take,
+     method: 'POST', headers: { 'content-type': 'application/json', ...UA },
+     body: JSON.stringify({ priceRoute, userAddress: guard, srcToken: job.collateral, destToken: job.debt,
+       srcDecimals: job.decColl, destDecimals: job.decDebt, srcAmount: String(job.take), slippage: 100 }),
++    signal: AbortSignal.timeout(10000),
+   });
+   if (!b.ok) throw new Error(`velora build HTTP ${b.status}: ${(await b.text()).slice(0, 120)}`);
+   const tx = await b.json();
