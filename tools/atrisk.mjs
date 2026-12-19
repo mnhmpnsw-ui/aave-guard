@@ -71,6 +71,7 @@ async function one(name, [u, pool, bt, span]) {
     debtAtRisk: risk.reduce((s, r) => s + r.debt, 0), under105: risk.filter(r => r.hf < 1.05).length,
     // eMode loops (correlated assets) sit near 1.0 by design; the plain ones are the price-crash risk
     plain: risk.filter(r => !r.emode).length, plainDebt: risk.filter(r => !r.emode).reduce((s, r) => s + r.debt, 0),
+    emode: risk.filter(r => r.emode).length, emodeDebt: risk.filter(r => r.emode).reduce((s, r) => s + r.debt, 0),
     // a liquidation takes ~5-10% of seized collateral; at close factor 50% that is ~2.5-5% of the debt
     lossIfLiquidated: Math.round(risk.filter(r => !r.emode).reduce((s, r) => s + r.debt * 0.5 * 0.06, 0)) };
   return { sum, rows: risk };
@@ -85,7 +86,7 @@ for (const [n, c] of Object.entries(CHAINS)) {
     console.log(JSON.stringify(sum));
     fresh++;
     // the page shows shortened addresses; each holder can open their own view with ?address=
-    page.push({ ...sum, top: rows.slice(0, 15).map(r => ({ u: r.user.slice(0, 6) + '…' + r.user.slice(-4), full: r.user, hf: r.hf, debt: r.debt, emode: r.emode })) });
+    page.push({ ...sum, top: rows.filter(r => !r.emode).slice(0, 15).map(r => ({ u: r.user.slice(0, 6) + '…' + r.user.slice(-4), full: r.user, hf: r.hf, debt: r.debt, emode: r.emode })) });
   } catch (e) {
     console.log(n, 'ERR', e.message.slice(0, 140));
     const last = old.chains.find(x => x.chain === n);
