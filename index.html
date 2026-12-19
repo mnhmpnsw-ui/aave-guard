@@ -190,13 +190,19 @@ const strOf = h => { h = strip(h); const n = Number(BigInt("0x" + h.slice(64, 12
 const level = x => BigInt(Math.round(x * 1e4)) * 10n ** 14n;   // health factor → 1e18 fixed point
 
 // ── reads: public nodes, falling back one by one ──
+const RPC_TIMEOUT_MS = 8000;   // a hung node must fail, not freeze the page on "Reading…" with the buttons disabled
 async function rpc(method, params) {
   let last;
   for (const u of RPCS) {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), RPC_TIMEOUT_MS);
     try {
-      const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-      const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result;
-    } catch (e) { last = e; }
+      const r = await fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: ctl.signal });
+      const j = await r.json().catch(() => null);
+      if (j && j.error) throw new Error(j.error.message || "RPC error");
+      if (!r.ok || !j || j.result === undefined) throw new Error("bad RPC answer (HTTP " + r.status + ") from " + new URL(u).host);
+      return j.result;
+    } catch (e) { last = e && e.name === "AbortError" ? new Error("RPC timed out after " + RPC_TIMEOUT_MS / 1000 + "s: " + new URL(u).host) : e; }
+    finally { clearTimeout(t); }
   }
   throw last;
 }
@@ -279,6 +285,10 @@ function nostrSend(url, ev, ms = 8000) {
 let me = null, wallet = null, colls = [];
 async function position(u) {
   $("pos").textContent = "Reading…";
+  try { return await readPosition(u); }
+  catch (e) { $("pos").textContent = "Could not read this position: " + (e.message || e) + " Check the network and try again."; throw e; }
+}
+async function readPosition(u) {
   const a = words(await call(POOL, enc.account(u)));
   const p = words(await call(GUARD, enc.policy(u)));
   const list = words(await call(POOL, enc.reserves())).slice(2).map(addr);
@@ -465,15 +475,15 @@ if (q && /^0x[0-9a-fA-F]{40}$/.test(q)) { $("iView").value = q; position(q.toLow
 stats();
 // At risk now: a snapshot made by atrisk.mjs from public chain data (Borrow events + getUserAccountData), served with this page.
 fetch("atrisk.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
-  if (!j || !j.chains) return;
+  if (!j || !j.chains || !isFinite(Date.parse(j.at))) throw new Error("no snapshot");
   const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
   const age = Math.round((Date.now() - Date.parse(j.at)) / 60000);
-  $("riskNote").textContent = "Aave v3 borrowers with health below " + j.maxHf + ", snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
+  $("riskNote").textContent = (age > 24 * 60 ? "Stale snapshot — treat these numbers as history, not the current market. " : "") + "Aave v3 borrowers with health below " + j.maxHf + ", snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
   $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
   const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
   $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + esc(r.chain) + '&address=' + esc(r.full) + '">' + esc(r.u) + '</a> · ' + esc(r.chain) + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
   $("riskCard").hidden = false;
-}).catch(() => {});
+}).catch(() => { $("riskNote").textContent = "The at-risk snapshot is unavailable right now, so no at-risk numbers are shown rather than stale or partial ones."; $("riskCard").hidden = false; });
 </script>
 </body>
 </html>
