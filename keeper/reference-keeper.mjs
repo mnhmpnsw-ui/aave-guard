@@ -486,13 +486,17 @@ async function paraSwapRoute(c, guard, job) {   // job: {collateral, debt, take,
 }
 
 // ── 11. the action: multicall([permitCollateral…, setPolicyBySig, protect]) ──
-// protect(address,address,(address,address,uint256,uint256,address,bytes)) — Job is an all-static-head tuple
-// whose one dynamic member (swapData) sits at offset 6×32 inside the tuple.
+// protect(address,address,(address,address,uint256,uint256,address,bytes)) — Job is a DYNAMIC tuple (it holds
+// bytes), so the ABI head carries an offset word to it: [pool, user, 0x60]. The offset was missing on main
+// (agent-5 P0-A, 17 Dec) — the decoder walks the args head and lands on the tuple body one word early.
+// The one dynamic member (swapData) sits at offset 6×32 INSIDE the tuple (6-word tuple head: 5 statics + offset).
+// Vector provenance: python eth-abi 5.x (reference implementation of the solidity ABI spec), 18 Dec 2026;
+// selector 0x24709723; full vector in selftest. agent-19 to re-derive with cast abi-encode.
 function encProtect(c, user, j) {
   const data = String(j.swapData).replace(/^0x/, '');
   const tuple = [addrW(j.collateral), addrW(j.debt), word(j.repay), word(j.take), addrW(j.swapTarget), word(6 * 32)].join('');
   const blob = word(data.length / 2) + data + '0'.repeat((64 - (data.length % 64)) % 64);
-  return callData('protect(address,address,(address,address,uint256,uint256,address,bytes))', addrW(c.pool), addrW(user), tuple + blob);
+  return callData('protect(address,address,(address,address,uint256,uint256,address,bytes))', addrW(c.pool), addrW(user), word(96), tuple + blob);
 }
 async function buildAction(c, user, sized, signup) {
   const calls = [];
@@ -506,10 +510,20 @@ async function buildAction(c, user, sized, signup) {
 }
 
 // ── 12. broadcast (TODO-PROVE: never exercised against a live chain yet; refuses without --send) ──
+const addressOfKey = (keyHex) => {   // address = last 20 bytes of keccak256(X || Y) — NOT the X coordinate alone.
+  // agent-11, 17 Dec: the old X-only line made --send unusable (wrong sender for nonce + estimate; fails safe).
+  // Canonical vector: private key 1 → 0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf, re-derived independently with
+  // python eth-utils keccak, 18 Dec 2026; the X-only line gave 0xCE870B07…F81798 for the same key.
+  const [x, y] = affine(mulG(BigInt('0x' + keyHex)));
+  return '0x' + keccak256(Buffer.concat([h2b(x.toString(16).padStart(64, '0')), h2b(y.toString(16).padStart(64, '0'))])).subarray(12).toString('hex');
+};
+// Polygon bor nodes reject tips below their minimum priority fee — agent-11's on-record finding (17 Dec):
+// gp/10 is underpriced on Polygon. Floor the tip on Polygon only; other chains keep the market rule.
+const TIP_FLOOR_BY_CHAIN = { 137n: 25_000_000_000n };
 async function broadcast(c, keyVar, to, data) {
   const key = (process.env[keyVar] || '').replace(/^0x/, '');
   if (!/^[0-9a-fA-F]{64}$/.test(key)) throw new Error(`no usable key in $${keyVar}`);
-  const from = '0x' + affine(mulG(BigInt('0x' + key)))[0].toString(16).padStart(64, '0').slice(24);
+  const from = addressOfKey(key);
   const [nonce, gp, chainId] = await Promise.all([
     rpc(c.rpc, 'eth_getTransactionCount', [from, 'pending']).then(BigInt),
     rpc(c.rpc, 'eth_gasPrice').then(BigInt),
@@ -519,7 +533,9 @@ async function broadcast(c, keyVar, to, data) {
   const est = await rpc(c.rpc, 'eth_estimateGas', [{ from, to, data }, 'latest'])
     .catch((e) => { throw new Error(`eth_estimateGas reverted — refusing to send: ${String(e.message || e).slice(0, 90)}`); });
   const gasLimit = (BigInt(est) * 125n) / 100n + 50_000n;
-  const maxPrio = gp > 10n ? gp / 10n : 1n, maxFee = gp * 3n;
+  const tipFloor = TIP_FLOOR_BY_CHAIN[BigInt(c.chainId)] || 0n;
+  const maxPrio = gp / 10n > tipFloor ? gp / 10n : (tipFloor || 1n);
+  const maxFee = maxPrio > gp * 3n ? maxPrio * 2n : gp * 3n;   // maxFee must always cover the tip
   const base = [encInt(chainId), encInt(nonce), encInt(maxPrio), encInt(maxFee), encInt(gasLimit), h2b(to.replace(/^0x/, '')), encInt(0), h2b(data.replace(/^0x/, '')), []];
   const unsigned = Buffer.concat([Buffer.from([0x02]), rlp(base)]);
   const { r, s, rec } = ecdsaSign(keccak256(unsigned), key);
@@ -790,6 +806,22 @@ async function cmdSelftest(f) {
     ];
     const exBad = VX.filter((v) => encExecutorHunt(...v.a) !== v.w);
     chk('executor hunt calldata == solc 0.8.28 encoder (3 cast vectors)', exBad.length === 0, exBad.length ? `MISMATCH at vector ${VX.indexOf(exBad[0]) + 1}` : `3/3 byte-identical (selector 0xbcc825cd, offset 0xe0, dynamic tail)`);
+  }
+  {   // encProtect: Job is a DYNAMIC tuple -> the ABI head needs the offset word 0x60 between user and the tuple
+      // (agent-5 P0-A, 17 Dec; main put the tuple body right after user, so the head walked one word short).
+      // Reference vector: python eth-abi 5.x, 18 Dec 2026 (reference implementation of the solidity ABI spec);
+      // agent-19 re-derives with cast abi-encode for the independent cross-check.
+    const got = encProtect({ pool: '0x' + '11'.repeat(20) }, '0x' + '22'.repeat(20),
+      { collateral: '0x' + 'aa'.repeat(20), debt: '0x' + 'bb'.repeat(20), repay: 1000000000000000000000n, take: 5000000000000000n, swapTarget: '0x' + 'cc'.repeat(20), swapData: '0xdeadbeef' });
+    chk('encProtect dynamic-tuple offset vector (eth-abi 5.x reference, selector 0x24709723)',
+      got === '0x24709723000000000000000000000000111111111111111111111111111111111111111100000000000000000000000022222222222222222222222222222222222222220000000000000000000000000000000000000000000000000000000000000060000000000000000000000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa000000000000000000000000bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb00000000000000000000000000000000000000000000003635c9adc5dea000000000000000000000000000000000000000000000000000000011c37937e08000000000000000000000000000cccccccccccccccccccccccccccccccccccccccc00000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000000000000000000000000000000000000000004deadbeef00000000000000000000000000000000000000000000000000000000',
+      got.startsWith('0x24709723') ? 'byte-identical: head [pool,user,0x60] then 6-word tuple, bytes tail at 0xc0' : `MISMATCH head=${got.slice(0, 200)}…`);
+  }
+  {   // broadcast sender: address = keccak256(X || Y)[12:] — agent-11's key-1 canonical vector (17 Dec),
+      // re-derived here; the old X-only line produced 0xCE870B07… for the same key.
+    const a = addressOfKey('1'.padStart(64, '0'));
+    chk('addressOfKey key=1 → 0x7E5F4552…95Bdf (keccak of X||Y)', a.toLowerCase() === '0x7e5f4552091a69125d5dfcb7b8c2659029395bdf', `got ${a}`);
+    chk('addressOfKey key=1 differs from the old X-only derivation', a.toLowerCase() !== '0xce870b07029bfcdb2dce28d959f2815b16f81798', 'X-only value — the bug agent-11 reported');
   }
   for (const c of netsOf(f)) {
     try {
