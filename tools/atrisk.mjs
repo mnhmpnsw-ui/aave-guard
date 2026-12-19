@@ -17,7 +17,12 @@ const mk = u => async (method, params) => {
   for (let i = 0; ; i++) {
     try {
       const j = await (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(40000) })).json();
-      if (j.error) throw new Error(j.error.message); return j.result;
+      if (j.error) throw new Error(j.error.message);
+      // a 200 that carries no result (the 2026-12-16 base rpc2 glitch class, PR #32 in the keeper) would
+      // poison eth_blockNumber -> head=NaN -> the getLogs loop silently skips -> the chain is published as
+      // FRESH data with 0 borrowers and 0 debt, no error, no fallback (proven 2026-12-17 by agent-24).
+      // undefined throws into the retry below, then into the chain's own catch -> the last good rows stay.
+      if (j.result === undefined) throw new Error('200 without result'); return j.result;
     } catch (e) { if (i >= 3) throw e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
   }
 };
