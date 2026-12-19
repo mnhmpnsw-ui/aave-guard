@@ -1,0 +1,195 @@
+{
+ "at": "2026-12-19T00:30:17.614Z",
+ "n": 101,
+ "subsets": {
+  "all": {
+   "n": 101,
+   "countShareOver1min_pct": 38.6,
+   "countShare_CI95": [
+    29.7,
+    48.4
+   ],
+   "valueShareOver1min_pct": 21.1,
+   "valueOver1min_bonusUsd": 4383.21,
+   "totalBonusUsd": 20764.59,
+   "netOver1minUsd": 4274.69
+  },
+  "contig": {
+   "n": 30,
+   "countShareOver1min_pct": 100,
+   "countShare_CI95": [
+    88.6,
+    100
+   ],
+   "valueShareOver1min_pct": 100,
+   "valueOver1min_bonusUsd": 761.71,
+   "totalBonusUsd": 761.71,
+   "netOver1minUsd": 741.55
+  },
+  "fresh": {
+   "n": 48,
+   "countShareOver1min_pct": 10.4,
+   "countShare_CI95": [
+    4.5,
+    22.2
+   ],
+   "valueShareOver1min_pct": 3.8,
+   "valueOver1min_bonusUsd": 297.87,
+   "totalBonusUsd": 7803.12,
+   "netOver1minUsd": 293.27
+  },
+  "freshContig": {
+   "n": 2,
+   "countShareOver1min_pct": 100,
+   "countShare_CI95": [
+    34.2,
+    100
+   ],
+   "valueShareOver1min_pct": 100,
+   "valueOver1min_bonusUsd": 0.01,
+   "totalBonusUsd": 0.01,
+   "netOver1minUsd": -0.05
+  }
+ },
+ "freshCount": 48,
+ "contigCount": 30,
+ "byDay": [
+  {
+   "day": "2026-11-21",
+   "n": 4,
+   "fresh": 4,
+   "countOver1min": 0,
+   "bonusUsd": 201.72,
+   "bonusOver1minUsd": 0
+  },
+  {
+   "day": "2026-12-03",
+   "n": 11,
+   "fresh": 7,
+   "countOver1min": 0,
+   "bonusUsd": 2418.7,
+   "bonusOver1minUsd": 0
+  },
+  {
+   "day": "2026-12-04",
+   "n": 40,
+   "fresh": 16,
+   "countOver1min": 19,
+   "bonusUsd": 9190.34,
+   "bonusOver1minUsd": 1330.05
+  },
+  {
+   "day": "2026-12-05",
+   "n": 36,
+   "fresh": 12,
+   "countOver1min": 15,
+   "bonusUsd": 8862.88,
+   "bonusOver1minUsd": 3053.14
+  },
+  {
+   "day": "2026-12-07",
+   "n": 1,
+   "fresh": 1,
+   "countOver1min": 1,
+   "bonusUsd": 0,
+   "bonusOver1minUsd": 0
+  },
+  {
+   "day": "2026-12-13",
+   "n": 1,
+   "fresh": 1,
+   "countOver1min": 0,
+   "bonusUsd": 87.94,
+   "bonusOver1minUsd": 0
+  },
+  {
+   "day": "2026-12-14",
+   "n": 6,
+   "fresh": 5,
+   "countOver1min": 4,
+   "bonusUsd": 2.92,
+   "bonusOver1minUsd": 0.02
+  },
+  {
+   "day": "2026-12-15",
+   "n": 2,
+   "fresh": 2,
+   "countOver1min": 0,
+   "bonusUsd": 0.08,
+   "bonusOver1minUsd": 0
+  }
+ ],
+ "grindAudit": {
+  "user": "0x10a1ddb3",
+  "censusEvents": 840,
+  "sampledRows": 13,
+  "sampledDwellBlocks": [
+   60,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800,
+   1800
+  ],
+  "sampledBonusUsd": [
+   32.0422,
+   2.4373,
+   3.548,
+   0.4022,
+   0.8889,
+   1.3286,
+   36.5618,
+   2.1518,
+   1.0793,
+   0.5727,
+   42.548,
+   2.6101,
+   2.4267
+  ],
+  "sampleSpanBlocks": 7397
+ },
+ "polPrice": {
+  "2026-12-13": 0.062367557,
+  "2026-12-14": 0.06107416,
+  "2026-12-15": 0.05792347415,
+  "2026-11-21": 0.0748626563,
+  "2026-12-03": 0.07087362,
+  "2026-12-04": 0.067264841875,
+  "2026-12-05": 0.0587,
+  "2026-12-07": 0.06158963234999999
+ },
+ "oracleHunt": {
+  "provider": "0xa97684ead0e402dc232d5a977953df7ecbab3cdb (ADDRESSES_PROVIDER() of Pool, MEASURED)",
+  "getAddress_allIds_zero": true,
+  "getPriceOracle_result": "0xb023e699f5a33916ea823a16485e259257ca8bd1",
+  "thatOracle_prices_ok": [
+   "USDC.e",
+   "USDC.n",
+   "DAI",
+   "WETH"
+  ],
+  "thatOracle_fails": [
+   "wstETH reverts (census collateral)"
+  ]
+ },
+ "labels": "amounts MEASURED (r30a census events, joined per (tx,user,coll,debt)); HF dwell labels MEASURED (ph3 rows, unchanged); USD prices MY-ESTIMATE (llama daily; on-chain oracle unusable - see oracleHunt); POL gas price MY-ESTIMATE; swap floor MY-ESTIMATE (0.30% of collUsd, floor on real swap cost)",
+ "artifacts": [
+  "download/ph9-rows58-value.jsonl",
+  "download/ph9-rows58-metrics.json",
+  "download/ph9-shadow-ledger-rows58.jsonl"
+ ],
+ "ledger": {
+  "file": "download/ph9-shadow-ledger-rows58.jsonl",
+  "rows": 48,
+  "policy": "fresh-only (continuation rows excluded - grind-down game, not first-crossing opportunities); exact 5-field schema per agent-5 spec; takenSec = detectableSec (probe-grid bound)",
+  "note": "full 101-row enriched file at download/ph9-rows58-value.jsonl"
+ },
+ "fresh_def_note": "fresh computed against the FULL 5,908-event census (continuation iff another liq of same user within prior 1800 blocks); agent-5 reproduced 26 continuations from the 101-row sample alone - sample-internal counting undercounts; census-complete: 53 continuations / 48 fresh"
+}
