@@ -47,7 +47,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
     <li>After the protection your health must be at least your target, and at most 10% above it, or the whole transaction reverts. A keeper cannot deleverage you more than you asked for to earn a bigger fee.</li>
     <li>Only the Aave pool of this network, fixed at deployment. One protection at a time.</li>
     <li>The fee is at most your fee setting (capped at 3% in code; this page sets 0.5%) of what was repaid, and only out of the surplus. Half goes to the keeper that protected you. If someone referred you, a quarter goes to them and a quarter to the project; otherwise the project takes half. The referrer is part of what you sign, set once, and never yourself.</li>
-    <li>Signing up is two kinds of signature, checked by the contract: your policy (EIP-712: trigger, target, fee, slippage, the referrer, a nonce and a deadline) and a permit for each collateral aToken (EIP-2612). They are published on Nostr; a keeper submits them on chain together with your first protection, so you never pay gas. Each policy signature works once, only for this contract on this network, and you void every unused one with one transaction (the off button).</li>
+    <li>Signing up is two kinds of signature, checked by the contract: your policy (EIP-712: trigger, target, fee, slippage, the referrer, a nonce and a deadline) and a permit for each collateral aToken (EIP-2612). They are published on Nostr; a keeper submits them on chain together with your first protection, so you never pay gas. Each policy signature works once, only for this contract on this network, and you void every unused one with one transaction (the off button). A permit signature is different: turning protection off does not void it, and anyone could still submit it until its deadline (up to a year) to re-create the guard's allowance — so the off button also asks you to sign a zero permit for each collateral token you still hold, which spends that token's permit nonce and kills the old signature. A leftover permit alone cannot move funds: the guard only pulls collateral inside protect(), which requires a live policy.</li>
     <li>Keepers may buy an hour-long slot. While you are in the upper half of the band under your trigger, only that hour's slot holder may protect you; deeper than that anyone may, so a silent slot holder can never leave you exposed. Winning bids go to the treasury.</li>
     <li>The project's share of every fee, and every slot bid, goes to a treasury contract that anyone can tell to deposit its balance into Aave, and that pays out only to one fixed address. No owner functions on the guard, no upgrades, no pause. You turn protection off at any time (the button below).</li>
   </ul>
@@ -409,8 +409,9 @@ async function protectTx() {
     await position(me);
     if (!colls.length) throw new Error("this address has no collateral on Aave v3 " + NET.name);
     for (const c of colls) if (c.al * 100n < c.bal * 95n) await send(c.aTok, enc.approve(GUARD, c.bal * 2n), "Approve " + c.sym);
-    // the new policy and, in the same transaction, every older signed sign-up void (setPolicy alone does not move the nonce,
-    // so a signature already public on Nostr could have put the old levels back)
+    // the new policy and, in the same transaction, every older signed policy void (setPolicy alone does not move the nonce,
+    // so a signature already public on Nostr could have put the old levels back). Published permit signatures are NOT
+    // voided by this; they stay submittable until their deadline, but only ever set an allowance to the guard.
     await send(GUARD, enc.multicall([enc.setPolicy(level(trig), level(targ), FEE_BPS, SLIP_BPS, refFor(me)), enc.bump()]), "Set policy");
     localStorage.removeItem(`ag4:${CHAIN}:${me}`);
     log("Protected. The keeper reads new policies within about 10 minutes.");
@@ -421,12 +422,32 @@ async function protectTx() {
 async function protectOff() {
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
   try {
-    // one transaction: the policy off, and every signed sign-up not yet used void (the nonce moves on)
+    // one transaction: the policy off, and every signed policy not yet used void (the guard nonce moves on).
+    // Permit signatures are not voided by this — they are revoked below, per token.
     await send(GUARD, enc.multicall([enc.setPolicy(0, 0, 0, 0, ZERO), enc.bump()]), "Turn off");
     localStorage.removeItem(`ag4:${CHAIN}:${me}`);
     await position(me);
     for (const c of colls) if (c.al > 0n) await send(c.aTok, enc.approve(GUARD, 0), "Remove approval " + c.sym);
-    log("Protection is off, signed sign-ups are void and approvals are removed.");
+    // A published permit signature survives both the nonce bump and approve(0): anyone can submit it until its
+    // deadline (up to a year) and re-create the guard's allowance. Signing a zero-value permit and submitting it
+    // spends the aToken's permit nonce, which kills the old signature. Best-effort per token — the policy is
+    // already off, and a leftover permit alone cannot move funds (protect() requires a live policy).
+    let revoked = 0;
+    for (const c of colls) {
+      try {
+        const [nm, an] = await Promise.all([call(c.aTok, enc.name()).then(strOf), call(c.aTok, enc.nonces(me)).then(h => words(h)[0])]);
+        const deadline = BigInt(Math.floor(Date.now() / 1000) + 3600);
+        log(`Sign a zero permit for ${c.sym} to kill any permit signature you published earlier (a signature, then one transaction)…`);
+        const g = await signTyped({ name: nm, version: "1", chainId: CHAIN, verifyingContract: c.aTok },
+          { Permit: [{ name: "owner", type: "address" }, { name: "spender", type: "address" }, { name: "value", type: "uint256" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }] },
+          "Permit", { owner: me, spender: GUARD, value: "0", nonce: an.toString(), deadline: deadline.toString() });
+        await send(c.aTok, enc.permit(me, GUARD, 0, deadline, g), "Revoke " + c.sym + " permit");
+        revoked++;
+      } catch (e) { log(`Could not revoke the ${c.sym} permit (${e.message || e}). An old permit signature may stay submittable until its deadline, but without a policy it cannot move funds.`); }
+    }
+    log(colls.length
+      ? `Protection is off, signed policies are void, approvals are removed, and permit signatures were revoked for ${revoked} of ${colls.length} collateral tokens you hold. Permits for tokens you no longer hold, or on other networks, stay submittable until their deadline but cannot move funds without a policy.`
+      : "Protection is off and signed policies are void. You hold no collateral here, so no permit could be revoked; any permit you published earlier stays submittable until its deadline but cannot move funds without a policy.");
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
