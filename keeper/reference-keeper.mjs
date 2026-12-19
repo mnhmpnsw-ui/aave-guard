@@ -16,6 +16,14 @@
 // TODO-PROVE below and refuse to run blind: the keeper never sends an unsimulated transaction — broadcast()
 // re-estimates gas on the node itself and aborts on an estimate revert.
 //
+// Revision 17 Dec 2026 (agent-14, chaos-injection round, harness = keeper/rpc-chaos-proxy.mjs):
+// every RPC call bounded (AbortSignal.timeout — measured: 25 s-late answers made a 112 s cycle; a
+// never-answering provider hung the loop forever), policiesFromLogs' head read retries then falls to
+// rpc2 like its log reads (one transient 429 killed a whole scan), and watch mode refuses a cycle
+// loudly when discovery fails instead of printing "no live policies" (hunt already had the GUR canary;
+// watch had nothing). Chaos evidence: S1 dead rpc2 → money path refused both users (fail-closed ok),
+// S2 lying rpc2 → divergence caught (fail-closed ok), S3 empty-200 → hunt's canary caught it, watch
+// printed blind-green until this fix, S4 one 429 → head-read now survives, S5 slow 25 s → bounded.
 // Revision 16 Dec 2026 (agent-14, PR body has the full chain): v3 bitmap decode fixed (DEBT=bit 2i),
 // direct Pool.getConfiguration words on the money path (fail-closed vs the reserve-words scan), GUR canary,
 // d2Verdict, okRate gate, R25-C2 sizing (cover cap, close factor 1.0 under HF 0.95, protocol fee, sameAsset)
@@ -188,9 +196,15 @@ const CHAINS = {
 const TOPIC_POLICYSET = keccakHex(Buffer.from('PolicySet(address,address,uint256,uint256,uint256,uint256)'));
 
 // ── 5. rpc ──
+// every call is bounded (chaos-injection, measured 17 Dec 2026): a provider answering 25 s late turned
+// one watch cycle into 112 s (5 sequential reads), and a never-answering provider would hang the
+// single-threaded loop FOREVER — cmdWatch/cmdHunt walk the networks sequentially, so one hung chain
+// stalls every chain. At 30 s the call aborts and the existing ladders take over: retries + rpc2
+// fallback (policiesFromLogs, borrowUsers) and the money path's cross-check refusal (crossCall).
+const RPC_TIMEOUT_MS = 30_000;
 let rpcId = 0;
 async function rpc(url, method, params) {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params: params || [] }) });
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params: params || [] }), signal: AbortSignal.timeout(RPC_TIMEOUT_MS) });
   const j = await r.json();
   if (j.error) throw new Error(`${method}: ${j.error.message}`);
   return j.result;
@@ -328,7 +342,16 @@ async function policyOnChainX(c, user) {  // money-path variant, cross-checked
   return { ...r, policy: { trigger: ws[off], target: ws[off + 1], feeBps: Number(ws[off + 2]), slipBps: Number(ws[off + 3]) } };
 }
 async function policiesFromLogs(c, fromBlock, windowBlocks) {   // PolicySet(pool, user, trigger, target, feeBps, slipBps)
-  const head = await blockNumber(c);
+  // the head read gets the same ladder as the log reads below (chaos-injection 17 Dec 2026): one
+  // transient 429 on eth_blockNumber used to kill the whole scan while the SAME cycle's later reads
+  // recovered on their own — measured live (S4, keeper/rpc-chaos-proxy.mjs)
+  const headRetry = async (url) => {
+    try { return await rpc(url, 'eth_blockNumber').then(BigInt); }
+    catch (e) { await new Promise((r) => setTimeout(r, 400)); return await rpc(url, 'eth_blockNumber').then(BigInt); }   // second failure throws to the rpc2 fallback
+  };
+  let head;
+  try { head = await headRetry(c.rpc); }
+  catch (e) { if (!c.rpc2) throw e; head = await rpc(c.rpc2, 'eth_blockNumber').then(BigInt); }
   const start = fromBlock ? BigInt(fromBlock) : head - BigInt(windowBlocks);
   // discovery must not silently degrade on a flaky provider: retry once, then try rpc2, then give up loudly
   const logsTry = async (url, opts) => {
@@ -948,6 +971,7 @@ async function cmdStatus(f) {
 async function watchOnce(f, c, relayEvents) {
   const win = Number(one(f, 'blocks') || 30000);
   const targets = [];
+  let scanFailed = null;   // a failed discovery must never read as "no live policies" (blind-green, chaos test W1)
   try {
     const logs = await policiesFromLogs(c, one(f, 'fromBlock'), win);
     const seen = new Set();
@@ -956,7 +980,7 @@ async function watchOnce(f, c, relayEvents) {
       const pol = await policyOnChain(c, p.user);
       if (pol.trigger > 0n) targets.push({ user: p.user, policy: { trigger: pol.trigger, target: pol.target, fee: pol.feeBps, slip: pol.slipBps, referrer: null, deadline: 0 }, onChain: true });
     }
-  } catch (e) { log(c.name, 'log scan failed:', String(e.message || e).slice(0, 90)); }
+  } catch (e) { scanFailed = String(e.message || e).slice(0, 120); log(c.name, `policy scan failed: ${scanFailed}`); }
   const relays = relayEvents || await relayScan(12000);   // share one scan across networks (pass it from cmdWatch)
   for (const s of parseSignups(relays, c)) {
     if (targets.some((t) => t.user.toLowerCase() === s.user.toLowerCase())) continue;
@@ -970,7 +994,10 @@ async function watchOnce(f, c, relayEvents) {
     if (pol.trigger > 0n) targets.push({ user: w, policy: { trigger: pol.trigger, target: pol.target, fee: pol.feeBps, slip: pol.slipBps, referrer: null, deadline: 0 }, onChain: true, via: 'watchlist' });
     else log(c.name, `watchlist ${w.slice(0, 12)}… has no on-chain policy — discovery ignored (feed ≠ authority)`);
   }
-  if (!targets.length) { let bs = null; try { bs = await blockSec(c); } catch {} log(c.name, `no live policies (relays + last ${win} blocks${bs ? ` ≈ ${winHours(win, bs)} h` : ''})`); return; }
+  if (!targets.length) {
+    if (scanFailed) { log(c.name, `watch: policy discovery FAILED (${scanFailed}) — cycle refused loudly, never blind-green (chaos test W1, 17 Dec 2026: the old line printed "no live policies" on a broken provider)`); return; }
+    let bs = null; try { bs = await blockSec(c); } catch {} log(c.name, `no live policies (relays + last ${win} blocks${bs ? ` ≈ ${winHours(win, bs)} h` : ''})`); return;
+  }
   for (const t of targets) {
     const hx = await guardHealthX(c, t.user);             // money path: both providers must agree
     if (!hx.agree) { log(c.name, `user ${t.user.slice(0, 12)}… health read unverified: ${hx.why} — skipping`); continue; }
