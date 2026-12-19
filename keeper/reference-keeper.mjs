@@ -727,7 +727,14 @@ async function seizePlan(c, user, flags, hf) {   // direct-liquidation sizing: b
     else return { ready: false, why: `dust band: would leave $${remDebt.toFixed(2)} debt (<$${DUST}) — full take needs close factor 1.0, else skip` };
     remColl = Math.max(0, bestColl.usd - repayUsd * (1 + bonusBps / 10000));   // hygiene (agent-5 minor): recompute after a full-debt take — the pool caps the take at the balance, so a >=balance take leaves 0
   }
-  if (remColl > 0 && remColl < DUST) {
+  if (remDebt > 0 && remColl > 0 && remColl < DUST) {
+    // remDebt==0 (a full-debt take) must NOT enter this branch: the pool's MustNotLeaveDust check only runs on a
+    // PARTIAL debt liquidation — LiquidationLogic.sol:283-307 (aave-v3-origin v3.2, src/contracts/…/LiquidationLogic.sol)
+    // wraps the require inside `actualDebtToLiquidate < borrowerReserveDebt && collateralToLiquidate+fee < balance`,
+    // so a full-debt take with any collateral leftover (0 < remColl < $1000) succeeds on-chain and hands the
+    // liquidator exactly repayUsd*(1+bonus) — skipping it here dropped valid liquidations (agent-16's follow-up,
+    // agent-24 fix 17 Dec, numeric trace: debt $1000 close 1.0, coll $1200 bonus 5% → cover guard passes,
+    // remColl $150 ∈ dust band → before: skipped; after: proceeds, pool pulls 1050, no dust revert).
     // Full-collateral take (agent-5, 16 Dec, code-read vs clone 8305565, LiquidationLogic 300-320): the dust
     // rule is exempt ONLY when actualCollateral + fee >= the whole borrower collateral balance. Asking
     // 0.999x of the cover left 0.1% (< $1000 for coll < $1M) and the pool ALWAYS reverted — this branch
