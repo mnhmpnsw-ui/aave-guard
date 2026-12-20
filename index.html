@@ -35,7 +35,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
   <h2>What it does</h2>
   <p>When your health factor drops under a level you choose, a keeper flash-borrows your debt asset, repays part of your debt, takes back only the matching part of your collateral, and sells it. You end at the health factor you chose, without a liquidation.</p>
   <p>A liquidation takes a 5–10% bonus on everything it seizes. A protection costs the swap plus a fee of at most 0.5% of the debt repaid, and the fee is paid only out of the surplus. With this page's settings (0.5% fee, 1% slippage limit) the contract caps the two together at 1.5% of the debt repaid, on top of Aave's flash-loan premium.</p>
-  <p class="mute">Live example on Gnosis, 9 Dec 2026: a borrower at health 1.40 was brought to 1.905. The fee was 0.0065 USDC.e and gas cost about $0.000005 (<a href="https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333" target="_blank" rel="noopener">tx</a>).</p>
+  <p class="mute">Live example on Gnosis, 9 Dec 2026, with the first version of the guard (v1), not the v4 contract above (v4 has no on-chain protection yet, as of 20 Dec 2026): a borrower at health 1.40 was brought to 1.905. The fee was 0.0065 USDC.e and gas cost about $0.000005 (<a href="https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333" target="_blank" rel="noopener">tx</a>).</p>
 </div>
 
 <div class="card">
