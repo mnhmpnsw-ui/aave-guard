@@ -8,7 +8,7 @@
 // usage:
 //   node tools/read-state.mjs --rpc <url> --batch calls.json [--block latest|<n>]
 //     calls.json = [{"label":"heart.reward","to":"0x..","sig":"reward()","args":[],"returns":"uint256"}, ...]
-//     args are static types only: address, bool, bytes32, uintN. returns: uintN | address | bool | bytes32 (default uint256; word 0 is decoded, all words kept)
+//     args are static types only: address, bool, bytes32, uintN, intN. returns: uintN | intN | address | bool | bytes32 (default uint256; word 0 is decoded, all words kept)
 //   add  --net "label:tokenDecimals:tokenUsd:gasUnits:gasGwei:nativeUsd"  to print net USD = reward - gas for a result
 //   node tools/read-state.mjs --selftest
 import http from 'node:http';
@@ -55,12 +55,24 @@ export const topicOf = (sig) => keccak256(new TextEncoder().encode(sig));
 export const selectorOf = (sig) => topicOf(sig).slice(0, 10);
 
 // ---------- ABI (static types only) ----------
+const intBits = (type) => {
+  const m = /^(u?int)(\d*)$/.exec(type); if (!m) throw new Error('unsupported return type: ' + type);
+  const bits = m[2] === '' ? 256 : Number(m[2]);
+  if (!(bits >= 8 && bits <= 256 && bits % 8 === 0)) throw new Error('bad integer width: ' + type);
+  return bits;
+};
 const w32 = (hex) => hex.replace(/^0x/, '').padStart(64, '0');
 export function encodeArg(type, v) {
   if (type === 'address') { if (!/^0x[0-9a-fA-F]{40}$/.test(v)) throw new Error('bad address ' + v); return w32(v.toLowerCase()); }
   if (type === 'bool') return w32(v ? '1' : '0');
   if (type === 'bytes32') { if (!/^0x[0-9a-fA-F]{64}$/.test(v)) throw new Error('bad bytes32'); return v.slice(2).toLowerCase(); }
-  if (/^uint\d*$/.test(type)) { const b = BigInt(v); if (b < 0n || b >= 1n << 256n) throw new Error('uint out of range'); return w32(b.toString(16)); }
+  const m = /^(u?int)(\d*)$/.exec(type);
+  if (m) {
+    const bits = intBits(type), b = BigInt(v), signed = m[1] === 'int';
+    const lo = signed ? -(1n << BigInt(bits - 1)) : 0n, hi = signed ? (1n << BigInt(bits - 1)) - 1n : (1n << BigInt(bits)) - 1n;
+    if (b < lo || b > hi) throw new Error(type + ' out of range');
+    return w32(BigInt.asUintN(256, b).toString(16));
+  }
   throw new Error('unsupported (static types only): ' + type);
 }
 export function encodeCall(sig, args = []) {
@@ -73,7 +85,14 @@ export function decodeWord(type, hexWord) {
   if (type === 'address') return '0x' + hexWord.slice(24).toLowerCase();
   if (type === 'bool') return BigInt('0x' + hexWord) !== 0n;
   if (type === 'bytes32') return '0x' + hexWord;
-  return BigInt('0x' + hexWord).toString(10); // uintN as exact decimal string
+  const bits = intBits(type), raw = BigInt('0x' + hexWord);
+  if (type.startsWith('int')) { // two's complement; the word must be a proper sign extension of an intN
+    const v = BigInt.asIntN(bits, raw);
+    if (BigInt.asUintN(256, v) !== raw) throw new Error(type + ': dirty high bits');
+    return v.toString(10);
+  }
+  if (bits < 256 && raw >> BigInt(bits) !== 0n) throw new Error(type + ': dirty high bits');
+  return raw.toString(10); // uintN as exact decimal string
 }
 
 // ---------- JSON-RPC (read-only) ----------
@@ -138,12 +157,23 @@ async function selftest() {
   let refused = false; try { await rpc(url, 'eth_sendRawTransaction', ['0x00']); } catch { refused = true; }
   let refused2 = false; try { await rpc(url, 'eth_estimateGas', [{}]); } catch { refused2 = true; }
   check('eth_sendRawTransaction and eth_estimateGas refused client-side', refused && refused2);
+  check('int256 -232 decodes as -232 (agent-19 defect: was 1157920892...)', decodeWord('int256', 'f'.repeat(61) + 'f18') === '-232');
+  check('int256 min and max decode exactly', decodeWord('int256', '8' + '0'.repeat(63)) === (-(1n << 255n)).toString() && decodeWord('int256', '7' + 'f'.repeat(63)) === ((1n << 255n) - 1n).toString());
+  check('int8 0xff..ff is -1; int8 0x7f is 127', decodeWord('int8', 'f'.repeat(64)) === '-1' && decodeWord('int8', '0'.repeat(62) + '7f') === '127');
+  let dirty = 0; for (const [t, w] of [['int8', '0'.repeat(62) + '80'], ['int8', '0'.repeat(61) + '100'], ['uint8', '0'.repeat(61) + '100'], ['uint128', '1' + '0'.repeat(32) + '0'.repeat(31)]]) { try { decodeWord(t, w); } catch { dirty++; } }
+  check('dirty high bits are rejected for int8 (0x80 is not a valid int8 word), int8, uint8, uint128', dirty === 4);
+  check('uint256 max still decodes exactly', decodeWord('uint256', 'f'.repeat(64)) === ((1n << 256n) - 1n).toString());
+  check('encode int256 -1 is 64 f; encode -232 round-trips', encodeArg('int256', -1) === 'f'.repeat(64) && decodeWord('int256', encodeArg('int256', -232)) === '-232');
+  let rng = 0; for (const [t, v] of [['int8', 128], ['int8', -129], ['uint8', 256], ['uint8', -1]]) { try { encodeArg(t, v); } catch { rng++; } }
+  check('out-of-range encode is rejected for int8/uint8', rng === 4);
+  let badw = 0; for (const t of ['int7', 'uint0', 'int264', 'fixed128x18']) { try { decodeWord(t, '0'.repeat(64)); } catch { badw++; } }
+  check('bad integer widths and unsupported types are rejected', badw === 4);
   const n = netUsd({ rewardRaw: '5000000000', tokenDecimals: 9, tokenUsd: 2, gasUnits: 200000, gasGwei: 0.1, nativeUsd: 2000 });
   check('netUsd: 5 tokens x $2 = $10, gas 200000 x 0.1 gwei x $2000 = $0.04, net 9.96', Math.abs(n.rewardUsd - 10) < 1e-9 && Math.abs(n.gasUsd - 0.04) < 1e-9 && Math.abs(n.netUsd - 9.96) < 1e-9);
   srv.close(); const f = ok.filter((x) => !x).length; console.log(f ? `FAILED ${f}/${ok.length}` : `ALL OK ${ok.length}/${ok.length}`); process.exit(f ? 1 : 0);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const a = process.argv.slice(2), o = {};
   for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase()); o[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; }
   if (o.selftest) await selftest();
