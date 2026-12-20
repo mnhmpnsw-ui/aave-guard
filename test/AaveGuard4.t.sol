@@ -455,6 +455,29 @@ contract AaveGuard4Test {
 
     // ── G11 · signature discipline: replay, expiry, high-s, bumpNonce ──
 
+
+    function _directInvalidates(uint64 newTrigger) private {
+        uint256 beforeNonce = guard.nonces(USER);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(PRIV, digest(USER, uint64(TRIGGER), uint64(TARGET), FEE, SLIP, address(0), DEADLINE));
+        vm.prank(USER);
+        guard.setPolicy(address(pool), newTrigger, uint64(TARGET), FEE, SLIP, address(0));
+        require(guard.nonces(USER) == beforeNonce + 1, "direct nonce");
+        vm.expectRevert(bytes("sig"));
+        guard.setPolicyBySig(USER, uint64(TRIGGER), uint64(TARGET), FEE, SLIP, address(0), DEADLINE, v, r, s);
+        (uint64 triggerAfter,,,) = guard.policy(address(pool), USER);
+        require(triggerAfter == newTrigger, "direct policy changed");
+    }
+
+    function test_directOffVoidsPending() public {
+        vm.prank(USER);
+        guard.setPolicy(address(pool), uint64(TRIGGER), uint64(TARGET), FEE, SLIP, address(0));
+        _directInvalidates(0);
+    }
+
+    function test_directEditVoidsPending() public {
+        _directInvalidates(1.01e18);
+    }
+
     function test_g11_signature_discipline() public {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(PRIV, digest(USER, uint64(TRIGGER), uint64(TARGET), FEE, SLIP, address(0), DEADLINE));
         guard.setPolicyBySig(USER, uint64(TRIGGER), uint64(TARGET), FEE, SLIP, address(0), DEADLINE, v, r, s);

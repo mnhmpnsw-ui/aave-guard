@@ -165,6 +165,8 @@ contract AaveGuard4 {
 
     function setPolicy(address _pool, uint64 trigger, uint64 target, uint16 feeBps, uint16 slipBps, address referrer) external {
         require(_pool == pool, "pool");
+        // Direct edits and disabling invalidate outstanding signatures at the current nonce.
+        nonces[msg.sender]++;
         _set(msg.sender, trigger, target, feeBps, slipBps, referrer);
     }
 
