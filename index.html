@@ -72,7 +72,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
     <div class="stat"><b id="sSlot">…</b><span>this hour's keeper slot on the selected network</span></div>
   </div>
   <div id="protList" class="mute" style="margin-top:8px"></div>
-  <p class="mute">Counted from the contracts' own <span class="mono">PolicySet</span> and <span class="mono">Protected</span> events, from each deployment block to the latest block: a saved scan (<a href="proof.json">proof.json</a>) plus the blocks since, read now by your browser from public nodes. Nothing here is typed by hand. One keeper runs today, operated by the project; anyone can run another and earn half the fee (<a href="https://github.com/mnhmpnsw-ui/aave-guard/blob/main/KEEPER.md" target="_blank" rel="noopener">how</a>).</p>
+  <p class="mute">Counted from the contracts' own <span class="mono">PolicySet</span> and <span class="mono">Protected</span> events, from each deployment block to the latest block: a saved scan (kept current by our Guard Radar server, with <a href="proof.json">proof.json</a> as the fallback) plus the blocks since, read now by your browser from public nodes. Redo it yourself with <span class="mono">guard-proof.mjs</span> from the repository. Nothing here is typed by hand. One keeper runs today, operated by the project; anyone can run another and earn half the fee (<a href="https://github.com/mnhmpnsw-ui/aave-guard/blob/main/KEEPER.md" target="_blank" rel="noopener">how</a>).</p>
 </div>
 
 <div class="card" id="riskCard" hidden>
@@ -216,7 +216,10 @@ const call = (to, data, rpcs = RPCS) => rpc("eth_call", [{ to, data }, "latest"]
 const symbolOf = async t => { try { const h = strip(await call(t, enc.symbol())); const n = Number(BigInt("0x" + h.slice(64, 128))); return decodeURIComponent(h.slice(128, 128 + n * 2).replace(/../g, "%$&")); } catch { return t.slice(0, 8); } };
 
 // ── proof: every PolicySet and Protected log of the three guards = the saved scan (proof.json) + the blocks since ──
-const proofP = fetch("proof.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+// the scan kept current by the Guard Radar server first (it extends itself every 10 minutes), the published proof.json if that fails;
+// scanChain() still checks each chain's guard and start block, and reads every block after the snapshot itself
+const getJson = (u, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, { cache: "no-store", signal: c.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
+const proofP = getJson("https://guard-radar.pages.dev/v1/guard-proof", 6000).then(j => j && j.chains ? j : getJson("proof.json", 8000));
 const chainProof = {};   // one scan per network per page load
 async function scanChain(k) {
   const n = NETS[k], snap = (await proofP)?.chains?.[k];
