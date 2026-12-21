@@ -22,7 +22,7 @@ Older versions stay deployed and keep working for anyone already signed up there
 ## How it works
 
 1. You choose a trigger and a target health factor, then sign, in your wallet, with no transaction:
-   - your policy (EIP-712 `Policy(user, trigger, target, feeBps, slipBps, nonce, deadline)` for this guard on this network);
+   - your policy (EIP-712 `Policy(user, trigger, target, feeBps, slipBps, referrer, nonce, deadline)` for this guard on this network);
    - a permit (EIP-2612) for each collateral aToken, to the guard, up to twice your balance.
 
    The page checks both against the chain, then publishes them on Nostr (kind 30078, tag `aave-guard4`, d `aave-guard4:<chainId>:<you>`). Prefer transactions? `setPolicy` and `approve` still work.
@@ -36,26 +36,27 @@ Older versions stay deployed and keep working for anyone already signed up there
 ## What the contract enforces
 
 - Nothing happens to an address without a policy, or while its health is above its trigger.
-- Collateral taken ≤ the oracle value of the debt repaid × (1 + fee + slippage).
+- Collateral taken ≤ the oracle value of the debt repaid (plus Aave's flash-loan premium) × (1 + fee + slippage). With the page's settings (fee 0.25%, slippage 1%) the borrower's cost is at most that premium plus 1.25%.
 - Swaps go only to the two routers fixed at deployment.
 - Health after ≥ target, and ≤ target × 1.10, so a keeper cannot over-repay to inflate its fee.
 - Only the network's Aave pool, fixed at deployment; one protection at a time.
-- Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper, half to the treasury. The cap in code is 3%; the page uses 0.5%.
-- A policy signature works once (a per-borrower nonce), only for this guard on this network, and only until its deadline. Changing any field breaks it.
+- Fee ≤ `feeBps` of the debt repaid, paid only from the surplus. Half goes to the keeper. With a referrer, a quarter is held for the referrer and the rest goes to the treasury; with no referrer the treasury takes half. The cap in code is 3%; the page uses 0.25% (0.5% until 21 Dec 2026).
+- A policy signature works only for this guard on this network, and only until its deadline. Changing any field breaks it. It stops working once it is used or voided: `bumpNonce()` or the page's off button void every unused one. A policy set directly by transaction with `setPolicy` alone does not void them (the page's “with transactions instead” button sends `setPolicy` and `bumpNonce` together).
 - The keeper slot: anyone may `bid(epoch)` for an hour (epoch = unix time / 3600). While a borrower is in the upper half of the band under their trigger, only that hour's holder may protect them; below the halfway line between 1 and the trigger, anyone may. A new bid beats the last by at least 5%; an outbid keeper pulls its coins back with `refund()`; after the hour, `claim(epoch)` sends the winning bid to the treasury.
 - The treasury: anyone may call `sweep(asset)` to supply its balance to Aave for the treasury; only its fixed owner may withdraw, and only to itself.
 - There are no owner functions on the guard, no upgrades and no pause.
-- Off: `multicall([setPolicy(pool, 0, 0, 0, 0), bumpNonce()])` turns the policy off and voids every signed sign-up not yet used (the page's off button).
+- Off: `multicall([setPolicy(pool, 0, 0, 0, 0, address(0)), bumpNonce()])` turns the policy off and voids every signed sign-up not yet used (the page's off button).
 
 ## Limits
 
 - Today one keeper runs (a phone). Anyone can add another (see [KEEPER.md](KEEPER.md)). While every keeper is offline, or when a crash outruns them, you can still be liquidated.
+- If a position can reach its target only by repaying its whole debt, the protection reverts (no funds move) and the borrower stays exposed: after a full repayment Aave reports an unbounded health factor, which fails the 10% overshoot bound.
 - The code is unaudited. Use amounts you can afford to lose.
 - This is not financial advice.
 
 ## Record
 
-On Gnosis, on 9 Dec 2026, a position at health 1.40 was brought to 1.905. The fee was 0.0065 USDC.e and gas cost 0.000005 xDAI ([tx](https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333)).
+On Gnosis, on 9 Dec 2026, a position at health 1.40 was brought to 1.905 (the then-deployed v1 guard, `0x339e…3914`). The fee was 0.0065 USDC.e and gas cost 0.000005 xDAI ([tx](https://gnosisscan.io/tx/0xd9129e5384d7b2197893225bb631964b7dc2ad5634c2f909f8d3820245848333)).
 
 On Polygon, the same contract was run against the chain's real state before deployment (a local fork). A $6 position at health 1.30 went to 1.904 for a $0.011 fee. A $55 position went to 1.904 for $0.10. Four attack attempts were refused.
 
@@ -65,11 +66,17 @@ On 9 Dec 2026, v2 was run against real chain state on all three networks before 
 - On Gnosis the borrower's cost was $0.18, against $1.48 for a liquidation of the same position.
 - Six attacks were refused: over-taking collateral, a fake router, a healthy borrower, an unreachable target, over-repaying and a fake pool.
 
-On 10 Dec 2026, v3 was run against real chain state on all three networks before deployment (`prove-guard3.mjs`, test contracts in `AaveGuard3Test.sol`), with a borrower that only signed and never sent a transaction:
+On 10 Dec 2026, v3 was run against real chain state on all three networks before deployment (test contracts in `AaveGuard3Test.sol`), with a borrower that only signed and never sent a transaction:
 - A keeper holding the hour's slot took health 1.30 → 1.906 (Gnosis), 1.905 (Polygon), 1.904 (Base). A keeper without the slot was refused inside the band; on Base at health 1.20, below the open line, it protected.
 - Keeper and treasury each received half the 0.5% fee; the treasury put its half into Aave in the same run.
 - On Gnosis the borrower's cost was $0.18, against $1.48 for a liquidation of the same position.
 - Refused: policy fields changed after signing, a policy signed by another key, an expired signature, the same signatures twice, no permit, over-taking collateral, a fake router, over-repaying, a fake pool, claiming a slot before its hour ended, a stranger withdrawing the treasury.
 - The page's own code, run with a wallet holding the test key, produced the Nostr sign-up that drove the same protection.
+
+## Proof of use (v4)
+
+The page's Proof card counts every `PolicySet` and `Protected` event of the three v4 contracts, from each deployment block to the latest block. `proof.json` is a saved full scan; the page reads the blocks after it live from public nodes. Anyone can redo the scan with `node guard-proof.mjs --check` (Node 20+, public nodes only, read-only).
+
+As of 21 Dec 2026: 0 policies and 0 protections on v4, on all three networks. The one real protection so far is the v1 run above.
 
 License: MIT.
