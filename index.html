@@ -47,8 +47,8 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
     <li>After the protection your health must be at least your target, and at most 10% above it, or the whole transaction reverts. A keeper cannot deleverage you more than you asked for to earn a bigger fee.</li>
     <li>Only the Aave pool of this network, fixed at deployment. One protection at a time.</li>
     <li>The fee is at most your fee setting (capped at 3% in code; this page sets 0.5%) of what was repaid, and only out of the surplus. Half goes to the keeper that protected you. If someone referred you, a quarter goes to them and a quarter to the project; otherwise the project takes half. The referrer is part of what you sign, set once, and never yourself.</li>
-    <li>Signing up is two kinds of signature, checked by the contract: your policy (EIP-712: trigger, target, fee, slippage, the referrer, a nonce and a deadline) and a permit for each collateral aToken (EIP-2612). They are published on Nostr; a keeper submits them on chain together with your first protection, so you never pay gas. Each policy signature works once, only for this contract on this network, and you void every unused one with one transaction (the off button). A permit signature is different: turning protection off does not void it, and anyone could still submit it until its deadline (up to a year) to re-create the guard's allowance — so the off button also asks you to sign a zero permit for each collateral token you still hold, which spends that token's permit nonce and kills the old signature. A leftover permit alone cannot move funds: the guard only pulls collateral inside protect(), which requires a live policy.</li>
-    <li>Keepers may buy an hour-long slot. While you are in the upper half of the band under your trigger, only that hour's slot holder may protect you; deeper than that anyone may, so a silent slot holder can never leave you exposed. Winning bids go to the treasury.</li>
+    <li>Signing up is two kinds of signature, checked by the contract: your policy (EIP-712: trigger, target, fee, slippage, the referrer, a nonce and a deadline) and a permit for each token you have enabled as collateral (EIP-2612). They are published on Nostr; a keeper submits them on chain together with your first protection, so you never pay gas. Each policy signature works once, only for this contract on this network, and you void every unused one with one transaction (the off button). A permit signature is different: turning protection off does not void it, and anyone could still submit it until its deadline (up to a year) to re-create the guard's allowance — so the off button also asks you to sign a zero permit for each collateral token you still hold, which spends that token's permit nonce and kills the old signature. A leftover permit alone cannot move funds: the guard only pulls collateral inside protect(), which requires a live policy.</li>
+    <li>Keepers may buy an hour-long slot. While you are in the upper half of the band under your trigger, only that hour's slot holder may protect you; deeper than that anyone may. So a silent slot holder can only delay protection in the upper half of the band, and a sudden drop through the whole band can still reach liquidation before any keeper acts. Winning bids go to the treasury.</li>
     <li>The project's share of every fee, and every slot bid, goes to a treasury contract that anyone can tell to deposit its balance into Aave, and that pays out only to one fixed address. No owner functions on the guard, no upgrades, no pause. You turn protection off at any time (the button below).</li>
   </ul>
   <p>Contract on <span id="netName">Gnosis</span>: <a class="mono" id="cl" href="#" target="_blank" rel="noopener"></a> (AaveGuard v4), treasury <a class="mono" id="tl" href="#" target="_blank" rel="noopener"></a>. Both verified on <a id="sf" href="#" target="_blank" rel="noopener">Sourcify</a> (exact match). The same code on every network.</p>
@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
 <div class="card">
   <h2>Live</h2>
   <div class="grid">
-    <div class="stat"><b id="sPol">…</b><span>addresses protected now</span></div>
+    <div class="stat"><b id="sPol">…</b><span>addresses with an on-chain policy</span></div>
     <div class="stat"><b id="sProt">…</b><span>protections done</span></div>
     <div class="stat"><b id="sRep">…</b><span>debt repaid by protections (USD)</span></div>
     <div class="stat"><b id="sSlot">…</b><span>this hour's keeper slot</span></div>
@@ -96,7 +96,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
     <div><label>Protect me when health falls below</label><input id="iTrig" type="number" step="0.01" min="1.05" max="3" value="1.15"></div>
     <div><label>…and bring it back to</label><input id="iTarg" type="number" step="0.01" min="1.1" max="5" value="1.5"></div>
   </div>
-  <p class="mute">Fee at most 0.5% of the debt repaid, slippage limit 1% (at most 1.5% together, plus Aave's flash-loan premium). Your wallet asks for signatures, not transactions: the policy, then one permit per collateral token, limited to twice its current balance (interest makes it grow). Valid for a year. No gas.</p>
+  <p class="mute">Fee at most 0.5% of the debt repaid, slippage limit 1% (at most 1.5% together, plus Aave's flash-loan premium). Your wallet asks for signatures, not transactions: the policy, then one permit per token you have enabled as collateral, limited to twice its current balance (interest makes it grow). Valid for a year. No gas.</p>
   <div class="row" style="margin-top:8px"><button id="bOn">Protect me (signatures only)</button><button class="ghost" id="bTx">…with transactions instead</button><button class="ghost" id="bOff">Turn protection off</button></div>
 </div>
 
@@ -169,6 +169,7 @@ const enc = {
   account: u => "0xbf92857c" + word(u),
   reserves: () => "0xd1946dbc",
   reserve: a => "0x35ea6a75" + word(a),
+  userConfig: u => "0x4417a583" + word(u),   // Pool.getUserConfiguration(user): word0 = packed user bitmap (2 bits per reserve)
   balanceOf: u => "0x70a08231" + word(u),
   allowance: (o, s) => "0xdd62ed3e" + word(o) + word(s),
   approve: (s, n) => "0x095ea7b3" + word(s) + word(n),
@@ -293,12 +294,14 @@ async function readPosition(u) {
   const p = words(await call(GUARD, enc.policy(u)));
   const list = words(await call(POOL, enc.reserves())).slice(2).map(addr);
   colls = [];
+  const ucfg = words(await call(POOL, enc.userConfig(u)))[0];   // Aave v3 UserConfiguration: 2 bits per reserve — bit id*2 = borrowing, bit id*2+1 = usingAsCollateral
   for (const asset of list) {
-    const aTok = addr(words(await call(POOL, enc.reserve(asset)))[8]);
+    const rd = words(await call(POOL, enc.reserve(asset)));
+    const aTok = addr(rd[8]), isColl = ((ucfg >> ((rd[7] & 0xffffn) * 2n + 1n)) & 1n) === 1n;   // rd[7] = reserve id (uint16), rd[8] = aToken
     const bal = words(await call(aTok, enc.balanceOf(u)))[0];
     if (bal === 0n) continue;
     const [dec, al, sym] = await Promise.all([call(aTok, enc.decimals()).then(h => Number(words(h)[0])), call(aTok, enc.allowance(u, GUARD)).then(h => words(h)[0]), symbolOf(aTok)]);
-    colls.push({ asset, aTok, bal, dec, al, sym });
+    colls.push({ asset, aTok, bal, dec, al, sym, isColl });
   }
   const coll = Number(a[0]) / 1e8, debt = Number(a[1]) / 1e8, hf = a[1] === 0n ? Infinity : Number(a[5]) / 1e18;
   const on = p[0] > 0n, trig = Number(p[0]) / 1e18, targ = Number(p[1]) / 1e18;
@@ -306,12 +309,14 @@ async function readPosition(u) {
   const pend = JSON.parse(localStorage.getItem(`ag4:${CHAIN}:${u}`) || "null");
   const signed = !on && pend && BigInt(pend.nonce) === nonce;
   const okAl = c => c.al * 100n >= c.bal * 95n;   // interest makes the balance creep past an exact approval; the keeper takes far less than 95%
-  const short = colls.filter(c => !okAl(c));
+  const short = colls.filter(c => c.isColl && !okAl(c));   // only collateral-enabled tokens matter for the guard; held-but-not-collateral is informational
   let h = `<table><tr><th>Collateral</th><th>Debt</th><th>Health</th></tr><tr><td>$${coll.toFixed(2)}</td><td>$${debt.toFixed(2)}</td><td class="${hf < 1.1 ? "bad" : hf < 1.3 ? "warn" : "ok"}">${hf === Infinity ? "no debt" : hf.toFixed(3)}</td></tr></table>`;
-  h += on ? `<p class="ok">Protected: below ${trig.toFixed(2)} → back to ${targ.toFixed(2)}, fee ≤ ${Number(p[2]) / 100}%.</p>`
-    : signed ? `<p class="ok">Protected by signature: below ${Number(pend.trig).toFixed(2)} → back to ${Number(pend.targ).toFixed(2)}, fee ≤ ${FEE_BPS / 100}%. It goes on chain together with your first protection.</p>`
+  h += on ? `<p class="ok">On-chain policy: below ${trig.toFixed(2)} → back to ${targ.toFixed(2)}, fee ≤ ${Number(p[2]) / 100}%.</p>`
+    : signed ? `<p class="warn">Local record of a pending signature: below ${Number(pend.trig).toFixed(2)} → back to ${Number(pend.targ).toFixed(2)}, fee ≤ ${FEE_BPS / 100}%. Expiry and keeper availability are unverified.</p>`
     : `<p>Not protected.</p>`;
   if (colls.length && on) h += `<p class="mute">Collateral approved to the guard: ${colls.map(c => `${esc(c.sym)} ${okAl(c) ? "✓" : c.al > 0n ? "partly" : "no"}`).join(" · ")}</p>`;
+  const notColl = colls.filter(c => !c.isColl);
+  if (notColl.length) h += `<p class="mute">Held but not enabled as collateral (no permit is asked for these): ${notColl.map(c => esc(c.sym)).join(" · ")}</p>`;
   if (on && short.length) h += `<p class="warn">Some collateral is not fully approved; press "Protect me" again to refresh the approvals.</p>`;
   if (on && hf < trig && a[1] > 0n) h += `<p class="warn">Health is under your trigger: the keeper should act within about a minute while it is online.</p>`;
   const rb = addr(words(await call(GUARD, enc.referrerOf(u)))[0]);
@@ -362,10 +367,10 @@ const DOMAIN_T = [{ name: "name", type: "string" }, { name: "version", type: "st
 const signTyped = (domain, types, primaryType, message) =>
   wallet.request({ method: "eth_signTypedData_v4", params: [me, JSON.stringify({ types: { EIP712Domain: DOMAIN_T, ...types }, domain, primaryType, message })] }).then(sigParts);
 
-/** Sign-up with signatures only: the policy (EIP-712) and one permit per collateral aToken (EIP-2612), checked against the
+/** Sign-up with signatures only: the policy (EIP-712) and one permit per collateral-enabled aToken (EIP-2612), checked against the
  *  chain itself, then published on Nostr (kind 30078, tag aave-guard4) under a throwaway key. Keepers submit them on chain
  *  together with the first protection; the borrower never pays gas. */
-async function protectSign() {
+async function protectSign() {   // item4 fix: the collateral-flag is read from Pool.getUserConfiguration before any permit is asked
   const trig = Number($("iTrig").value), targ = Number($("iTarg").value);
   if (!(trig >= 1.05 && trig <= 3)) return log("Trigger must be between 1.05 and 3.");
   if (!(targ > trig + 0.05 && targ <= 5)) return log("Target must be at least 0.05 above the trigger and at most 5.");
@@ -374,17 +379,19 @@ async function protectSign() {
     await onChain();
     await position(me);
     if (!colls.length) throw new Error("this address has no collateral on Aave v3 " + NET.name);
+    const pcolls = colls.filter(c => c.isColl);   // permits only for tokens the guard could actually pull inside protect(): collateral-enabled ones
+    if (!pcolls.length) throw new Error("you hold aTokens but none is enabled as collateral; enable collateral on Aave for at least one token first");
     const nonce = words(await call(GUARD, enc.nonces(me)))[0];
     const deadline = BigInt(Math.floor(Date.now() / 1000) + YEAR);
     const P = { trigger: level(trig), target: level(targ), fee: FEE_BPS, slip: SLIP_BPS, referrer: refFor(me), deadline };
-    const steps = colls.length + 1;
+    const steps = pcolls.length + 1;
     log(`1/${steps} Sign your policy in the wallet (a signature, not a transaction)…`);
     const ps = await signTyped({ name: "AaveGuard", version: "4", chainId: CHAIN, verifyingContract: GUARD },
       { Policy: [{ name: "user", type: "address" }, { name: "trigger", type: "uint64" }, { name: "target", type: "uint64" }, { name: "feeBps", type: "uint16" },
         { name: "slipBps", type: "uint16" }, { name: "referrer", type: "address" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" }] },
       "Policy", { user: me, trigger: P.trigger.toString(), target: P.target.toString(), feeBps: P.fee, slipBps: P.slip, referrer: P.referrer, nonce: nonce.toString(), deadline: deadline.toString() });
     const permits = [];
-    for (const [i, c] of colls.entries()) {
+    for (const [i, c] of pcolls.entries()) {
       const [nm, an] = await Promise.all([call(c.aTok, enc.name()).then(strOf), call(c.aTok, enc.nonces(me)).then(h => words(h)[0])]);
       const value = c.bal * 2n;
       log(`${i + 2}/${steps} Sign the permit for ${c.sym} (up to twice your balance, for the guard only)…`);
@@ -404,7 +411,7 @@ async function protectSign() {
     const ok = (await Promise.all(RELAYS.map(u => nostrSend(u, ev)))).filter(Boolean).length;
     if (!ok) throw new Error("no Nostr relay accepted the sign-up; nothing was spent, try again in a minute");
     localStorage.setItem(`ag4:${CHAIN}:${me}`, JSON.stringify({ nonce: nonce.toString(), at: Date.now(), trig, targ, ev: ev.id }));
-    log(`Protected, with signatures only: no gas spent. Published to ${ok} of ${RELAYS.length} Nostr relays (event ${ev.id.slice(0, 12)}…). Keepers read new sign-ups within about 10 minutes.`);
+    log(`Signed request published. No gas spent. Published to ${ok} of ${RELAYS.length} Nostr relays (event ${ev.id.slice(0, 12)}…). Keeper pickup and execution are unconfirmed.`);
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
@@ -417,14 +424,15 @@ async function protectTx() {
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
   try {
     await position(me);
-    if (!colls.length) throw new Error("this address has no collateral on Aave v3 " + NET.name);
-    for (const c of colls) if (c.al * 100n < c.bal * 95n) await send(c.aTok, enc.approve(GUARD, c.bal * 2n), "Approve " + c.sym);
+    const pcolls = colls.filter(c => c.isColl);   // tx path matches the sign path: the guard can only pull collateral-enabled aTokens inside protect()
+    if (!pcolls.length) throw new Error("you hold aTokens but none is enabled as collateral; enable collateral on Aave for at least one token first");
+    for (const c of pcolls) if (c.al * 100n < c.bal * 95n) await send(c.aTok, enc.approve(GUARD, c.bal * 2n), "Approve " + c.sym);
     // the new policy and, in the same transaction, every older signed policy void (setPolicy alone does not move the nonce,
     // so a signature already public on Nostr could have put the old levels back). Published permit signatures are NOT
     // voided by this; they stay submittable until their deadline, but only ever set an allowance to the guard.
     await send(GUARD, enc.multicall([enc.setPolicy(level(trig), level(targ), FEE_BPS, SLIP_BPS, refFor(me)), enc.bump()]), "Set policy");
     localStorage.removeItem(`ag4:${CHAIN}:${me}`);
-    log("Protected. The keeper reads new policies within about 10 minutes.");
+    log("Policy transaction mined. Keeper pickup and execution are unconfirmed.");
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
@@ -432,6 +440,10 @@ async function protectTx() {
 async function protectOff() {
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
   try {
+    const owner = me, guardAddress = GUARD, network = CHAIN;
+    const before = words(await call(guardAddress, enc.nonces(owner)))[0];
+    if (typeof before !== "bigint" || owner !== me || guardAddress !== GUARD || network !== CHAIN)
+      throw new Error("Cannot confirm account, network or policy nonce. Refresh and retry.");
     // one transaction: the policy off, and every signed policy not yet used void (the guard nonce moves on).
     // Permit signatures are not voided by this — they are revoked below, per token.
     await send(GUARD, enc.multicall([enc.setPolicy(0, 0, 0, 0, ZERO), enc.bump()]), "Turn off");
@@ -455,9 +467,16 @@ async function protectOff() {
         revoked++;
       } catch (e) { log(`Could not revoke the ${c.sym} permit (${e.message || e}). An old permit signature may stay submittable until its deadline, but without a policy it cannot move funds.`); }
     }
-    log(colls.length
-      ? `Protection is off, signed policies are void, approvals are removed, and permit signatures were revoked for ${revoked} of ${colls.length} collateral tokens you hold. Permits for tokens you no longer hold, or on other networks, stay submittable until their deadline but cannot move funds without a policy.`
-      : "Protection is off and signed policies are void. You hold no collateral here, so no permit could be revoked; any permit you published earlier stays submittable until its deadline but cannot move funds without a policy.");
+    const [policy, nonce, allowances] = await Promise.all([
+      call(guardAddress, enc.policy(owner)).then(words),
+      call(guardAddress, enc.nonces(owner)).then(words),
+      Promise.all(colls.map(c => call(c.aTok, enc.allowance(owner, guardAddress)).then(words)))
+    ]);
+    if (owner !== me || guardAddress !== GUARD || network !== CHAIN || policy.length !== 4 ||
+        policy[0] !== 0n || nonce.length !== 1 || nonce[0] <= before)
+      throw new Error("Off status or policy nonce unconfirmed. Refresh and check this account on the original network.");
+    const remaining = allowances.filter(a => a.length !== 1 || a[0] !== 0n).length;
+    log(`Policy off confirmed. Guard nonce advanced. Zero permits mined: ${revoked}/${allowances.length}. Allowances still active or unknown: ${remaining}/${allowances.length}. Only current holdings on this network were checked. Old permits may remain valid. Review before re-enabling.`);
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
@@ -498,10 +517,16 @@ stats();
 fetch("atrisk.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(j => {
   if (!j || !j.chains || !isFinite(Date.parse(j.at))) throw new Error("no snapshot");
   const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
-  const age = Math.round((Date.now() - Date.parse(j.at)) / 60000);
+  const now = Date.now(), age = Math.round((now - Date.parse(j.at)) / 60000);
+  // per-chain age: the generator keeps the LAST good rows when a chain's run fails, so one chain can be a day
+  // older than the file; and a chain with no previous data is missing from the file entirely. Both must show
+  // as history/unknown — never as fresh numbers (the PR #43 failure class, fail-closed on the page too).
+  const cage = c => { const t = Date.parse(c.at); return isFinite(t) ? Math.round((now - t) / 60000) : null; };
+  const stale = j.chains.filter(c => cage(c) === null || cage(c) > 24 * 60);
+  const missing = Object.keys(NETS).filter(n => !j.chains.some(c => c.chain === n));
   const scanDays = Math.max(...j.chains.map(c => c.days || 0));
-  $("riskNote").textContent = (age > 24 * 60 ? "Stale snapshot — treat these numbers as history, not the current market. " : "") + "Aave v3 borrowers found with health below " + j.maxHf + (scanDays ? ", among addresses that borrowed in the last " + scanDays + " days with debt of $50 or more" : ", among recent borrowers with debt of $50 or more") + ". Older positions are not scanned, so these counts are a lower bound, not the whole market. Snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago.";
-  $("riskStats").innerHTML = j.chains.map(c => '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk found, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators</span></div>').join("");
+  $("riskNote").textContent = (age > 24 * 60 ? "Stale snapshot — treat these numbers as history, not the current market. " : "") + "Aave v3 borrowers found with health below " + j.maxHf + (scanDays ? ", among addresses that borrowed in the last " + scanDays + " days with debt of $50 or more" : ", among recent borrowers with debt of $50 or more") + ". Older positions are not scanned, so these counts are a lower bound, not the whole market. Snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago." + (stale.length ? " Chains whose own snapshot is older than 24 h or undated (" + stale.map(c => c.chain).join(", ") + "): their numbers are history, not the current market." : "") + (missing.length ? " No snapshot at all for: " + missing.join(", ") + " — unknown, not zero." : "");
+  $("riskStats").innerHTML = j.chains.map(c => { const m = cage(c); return '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk found, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators' + (m === null ? ' — snapshot age unknown, treat as history' : m > 24 * 60 ? ' — snapshot ' + Math.round(m / 60) + ' h old, treat as history' : '') + '</span></div>'; }).join("") + missing.map(n => '<div class="stat"><b>?</b><span>' + esc(n) + ': no snapshot for this chain — unknown, not zero</span></div>').join("");
   const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
   $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + esc(r.chain) + '&address=' + esc(r.full) + '">' + esc(r.u) + '</a> · ' + esc(r.chain) + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
   $("riskCard").hidden = false;
