@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{padding:6px 4px
 <div class="card">
   <h2>Live</h2>
   <div class="grid">
-    <div class="stat"><b id="sPol">…</b><span>addresses protected now</span></div>
+    <div class="stat"><b id="sPol">…</b><span>addresses with an on-chain policy</span></div>
     <div class="stat"><b id="sProt">…</b><span>protections done</span></div>
     <div class="stat"><b id="sRep">…</b><span>debt repaid by protections (USD)</span></div>
     <div class="stat"><b id="sSlot">…</b><span>this hour's keeper slot</span></div>
@@ -311,8 +311,8 @@ async function readPosition(u) {
   const okAl = c => c.al * 100n >= c.bal * 95n;   // interest makes the balance creep past an exact approval; the keeper takes far less than 95%
   const short = colls.filter(c => c.isColl && !okAl(c));   // only collateral-enabled tokens matter for the guard; held-but-not-collateral is informational
   let h = `<table><tr><th>Collateral</th><th>Debt</th><th>Health</th></tr><tr><td>$${coll.toFixed(2)}</td><td>$${debt.toFixed(2)}</td><td class="${hf < 1.1 ? "bad" : hf < 1.3 ? "warn" : "ok"}">${hf === Infinity ? "no debt" : hf.toFixed(3)}</td></tr></table>`;
-  h += on ? `<p class="ok">Protected: below ${trig.toFixed(2)} → back to ${targ.toFixed(2)}, fee ≤ ${Number(p[2]) / 100}%.</p>`
-    : signed ? `<p class="ok">Protected by signature: below ${Number(pend.trig).toFixed(2)} → back to ${Number(pend.targ).toFixed(2)}, fee ≤ ${FEE_BPS / 100}%. It goes on chain together with your first protection.</p>`
+  h += on ? `<p class="ok">On-chain policy: below ${trig.toFixed(2)} → back to ${targ.toFixed(2)}, fee ≤ ${Number(p[2]) / 100}%.</p>`
+    : signed ? `<p class="warn">Local record of a pending signature: below ${Number(pend.trig).toFixed(2)} → back to ${Number(pend.targ).toFixed(2)}, fee ≤ ${FEE_BPS / 100}%. Expiry and keeper availability are unverified.</p>`
     : `<p>Not protected.</p>`;
   if (colls.length && on) h += `<p class="mute">Collateral approved to the guard: ${colls.map(c => `${esc(c.sym)} ${okAl(c) ? "✓" : c.al > 0n ? "partly" : "no"}`).join(" · ")}</p>`;
   const notColl = colls.filter(c => !c.isColl);
@@ -411,7 +411,7 @@ async function protectSign() {   // item4 fix: the collateral-flag is read from 
     const ok = (await Promise.all(RELAYS.map(u => nostrSend(u, ev)))).filter(Boolean).length;
     if (!ok) throw new Error("no Nostr relay accepted the sign-up; nothing was spent, try again in a minute");
     localStorage.setItem(`ag4:${CHAIN}:${me}`, JSON.stringify({ nonce: nonce.toString(), at: Date.now(), trig, targ, ev: ev.id }));
-    log(`Protected, with signatures only: no gas spent. Published to ${ok} of ${RELAYS.length} Nostr relays (event ${ev.id.slice(0, 12)}…). Keepers read new sign-ups within about 10 minutes.`);
+    log(`Signed request published. No gas spent. Published to ${ok} of ${RELAYS.length} Nostr relays (event ${ev.id.slice(0, 12)}…). Keeper pickup and execution are unconfirmed.`);
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
@@ -432,7 +432,7 @@ async function protectTx() {
     // voided by this; they stay submittable until their deadline, but only ever set an allowance to the guard.
     await send(GUARD, enc.multicall([enc.setPolicy(level(trig), level(targ), FEE_BPS, SLIP_BPS, refFor(me)), enc.bump()]), "Set policy");
     localStorage.removeItem(`ag4:${CHAIN}:${me}`);
-    log("Protected. The keeper reads new policies within about 10 minutes.");
+    log("Policy transaction mined. Keeper pickup and execution are unconfirmed.");
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
@@ -440,6 +440,10 @@ async function protectTx() {
 async function protectOff() {
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = true;
   try {
+    const owner = me, guardAddress = GUARD, network = CHAIN;
+    const before = words(await call(guardAddress, enc.nonces(owner)))[0];
+    if (typeof before !== "bigint" || owner !== me || guardAddress !== GUARD || network !== CHAIN)
+      throw new Error("Cannot confirm account, network or policy nonce. Refresh and retry.");
     // one transaction: the policy off, and every signed policy not yet used void (the guard nonce moves on).
     // Permit signatures are not voided by this — they are revoked below, per token.
     await send(GUARD, enc.multicall([enc.setPolicy(0, 0, 0, 0, ZERO), enc.bump()]), "Turn off");
@@ -463,9 +467,16 @@ async function protectOff() {
         revoked++;
       } catch (e) { log(`Could not revoke the ${c.sym} permit (${e.message || e}). An old permit signature may stay submittable until its deadline, but without a policy it cannot move funds.`); }
     }
-    log(colls.length
-      ? `Protection is off, signed policies are void, approvals are removed, and permit signatures were revoked for ${revoked} of ${colls.length} collateral tokens you hold. Permits for tokens you no longer hold, or on other networks, stay submittable until their deadline but cannot move funds without a policy.`
-      : "Protection is off and signed policies are void. You hold no collateral here, so no permit could be revoked; any permit you published earlier stays submittable until its deadline but cannot move funds without a policy.");
+    const [policy, nonce, allowances] = await Promise.all([
+      call(guardAddress, enc.policy(owner)).then(words),
+      call(guardAddress, enc.nonces(owner)).then(words),
+      Promise.all(colls.map(c => call(c.aTok, enc.allowance(owner, guardAddress)).then(words)))
+    ]);
+    if (owner !== me || guardAddress !== GUARD || network !== CHAIN || policy.length !== 4 ||
+        policy[0] !== 0n || nonce.length !== 1 || nonce[0] <= before)
+      throw new Error("Off status or policy nonce unconfirmed. Refresh and check this account on the original network.");
+    const remaining = allowances.filter(a => a.length !== 1 || a[0] !== 0n).length;
+    log(`Policy off confirmed. Guard nonce advanced. Zero permits mined: ${revoked}/${allowances.length}. Allowances still active or unknown: ${remaining}/${allowances.length}. Only current holdings on this network were checked. Old permits may remain valid. Review before re-enabling.`);
   } catch (e) { log("Stopped: " + (e.message || e)); }
   $("bOn").disabled = $("bTx").disabled = $("bOff").disabled = false;
   await position(me).catch(() => {}); stats();
