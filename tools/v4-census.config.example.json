@@ -1,0 +1,14 @@
+{
+  "_note": "Copy to tools/v4-census.config.json. (1) Replace liquidationCallEvent with the LiquidationCall declaration copied from ISpoke.sol in the aave-v4 repo; the script refuses the placeholder. (2) Read the authoritative spoke list from https://api.v4.aave.com/graphql, check every address on an explorer, then set verified to true. Addresses below were copied from https://aave.com/docs/aave-v4/liquidity/spokes.md and have NOT been verified on chain. (3) winnerArg and sizeArg are optional names of event arguments (liquidator address, collateral amount) taken from the declaration; without winnerArg the winner is the transaction sender.",
+  "chainId": 1,
+  "liquidationCallEvent": "PASTE_FROM_ISpoke.sol",
+  "winnerArg": null,
+  "sizeArg": null,
+  "spokes": [
+    { "name": "Main", "address": "0x94e7A5dCbE816e498b89aB752661904E2F56c485", "verified": false },
+    { "name": "Bluechip", "address": "0x973a023A77420ba610f06b3858aD991Df6d85A08", "verified": false },
+    { "name": "Forex", "address": "0xD8B93635b8C6d0fF98CbE90b5988E3F2d1Cd9da1", "verified": false },
+    { "name": "Gold", "address": "0x65407b940966954b23dfA3caA5C0702bB42984DC", "verified": false },
+    { "name": "Treasury", "address": "0xB9B0b8616f6Bf6841972a52058132BE08d723155", "verified": false }
+  ]
+}
