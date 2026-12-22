@@ -1,0 +1,17 @@
+{
+  "_note": "Copy to tools/v4-census.config.json. The event text is from https://www.quicknode.com/guides/quicknode-products/webhooks/monitor-aave-v4-position-health and its keccak equals the topic that page lists; compare with ISpoke.sol anyway. Spoke addresses are from https://aave.com/docs/aave-v4/liquidity/spokes.md, NOT verified on chain: read the list from https://api.v4.aave.com/graphql, check each on an explorer, set verified true. For USD: set priceDecimals (the oracle price decimals, from the contract, not from memory), reserves[spokeAddress][reserveId] = {decimals} for every reserve that appears, and ethReserve[spokeAddress] = the WETH reserve id (or pass --eth-usd). Without them medianNet stays null.",
+  "chainId": 1,
+  "liquidationCallEvent": "event LiquidationCall(uint256 indexed collateralReserveId, uint256 indexed debtReserveId, address indexed user, address liquidator, bool receiveShares, uint256 debtAmountRestored, uint256 drawnSharesLiquidated, (int256 sharesDelta, int256 offsetRayDelta, uint256 restoredPremiumRay) premiumDelta, uint256 collateralAmountRemoved, uint256 collateralSharesLiquidated, uint256 collateralSharesToLiquidator)",
+  "winnerArg": "liquidator",
+  "sizeArg": "collateralAmountRemoved",
+  "priceDecimals": null,
+  "reserves": {},
+  "ethReserve": {},
+  "spokes": [
+    { "name": "Main", "address": "0x94e7A5dCbE816e498b89aB752661904E2F56c485", "verified": false },
+    { "name": "Bluechip", "address": "0x973a023A77420ba610f06b3858aD991Df6d85A08", "verified": false },
+    { "name": "Forex", "address": "0xD8B93635b8C6d0fF98CbE90b5988E3F2d1Cd9da1", "verified": false },
+    { "name": "Gold", "address": "0x65407b940966954b23dfA3caA5C0702bB42984DC", "verified": false },
+    { "name": "Treasury", "address": "0xB9B0b8616f6Bf6841972a52058132BE08d723155", "verified": false }
+  ]
+}
