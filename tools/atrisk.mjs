@@ -7,11 +7,26 @@ import fs from 'node:fs';
 const DAYS = +process.argv[2] || 14, MAX_HF = +process.argv[3] || 1.15, MIN_DEBT = 50;
 const BORROW = '0xb3d084820fb1a9decffb176436bd02558d15fac9b0ddfed8c465bc7359d7dce0';
 const MC3 = '0xca11bde05977b3631167028862be2a173976ca11';
+// [rpc, pool, getLogs span]. Block time is MEASURED from the chain, never written here: Base went from 2 s to 0.2 s
+// blocks on 5 Nov 2026 and the hard-coded 2 silently shrank the 14-day Base window to 1.4 days.
 const CHAINS = {
-  base: ['https://base-rpc.publicnode.com', '0xa238dd80c259a72e81d7e4664a9801593f98d1c5', 2, 20000],
-  polygon: ['https://polygon-bor-rpc.publicnode.com', '0x794a61358d6845594f94dc1db02a252b5b4814ad', 2.1, 20000],
-  gnosis: ['https://rpc.gnosischain.com', '0xb50201558b00496a145fe76f7424749556e326d8', 5, 50000],
+  base: ['https://base-rpc.publicnode.com', '0xa238dd80c259a72e81d7e4664a9801593f98d1c5', 50000],
+  polygon: ['https://polygon-bor-rpc.publicnode.com', '0x794a61358d6845594f94dc1db02a252b5b4814ad', 20000],
+  gnosis: ['https://rpc.gnosischain.com', '0xb50201558b00496a145fe76f7424749556e326d8', 50000],
 };
+// First block of the last `seconds`: searched by block timestamp, so a block-time change inside the window cannot bend it.
+async function firstBlockSince(rpc, head, seconds) {
+  const ts = async (n) => {
+    const b = await rpc('eth_getBlockByNumber', [hx(n), false]);
+    const t = parseInt(b?.timestamp, 16);
+    if (!Number.isFinite(t)) throw new Error('block without timestamp');
+    return t;
+  };
+  const target = await ts(head) - seconds;
+  let lo = Math.max(1, head - seconds * 20), hi = head;           // room for blocks down to 0.05 s, without asking for ancient ones
+  while (hi - lo > 1000) { const mid = Math.floor((lo + hi) / 2); if (await ts(mid) < target) lo = mid; else hi = mid; }
+  return lo;
+}
 const hx = n => '0x' + n.toString(16);
 const mk = u => async (method, params) => {
   for (let i = 0; ; i++) {
@@ -46,8 +61,8 @@ function unagg(hex) {
   }
   return out;
 }
-async function one(name, [u, pool, bt, span]) {
-  const rpc = mk(u), head = parseInt(await rpc('eth_blockNumber', []), 16), from = head - Math.round(DAYS * 86400 / bt);
+async function one(name, [u, pool, span]) {
+  const rpc = mk(u), head = parseInt(await rpc('eth_blockNumber', []), 16), from = await firstBlockSince(rpc, head, DAYS * 86400);
   const users = new Set();
   for (let a = from; a <= head;) {
     const b = Math.min(head, a + span - 1);
