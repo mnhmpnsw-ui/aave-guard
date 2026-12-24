@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-/// H4 regression suite (agent-16, 23 Dec 2026): the flash callback is bound to the hunt in flight.
-/// Closes the trust gap that agent-19's hostile-pool test (aave-guard #96) documented: before H4, code
-/// controlling the pool address could call executeOperation on its own (initiator = the executor) and
-/// have phase 2 approve the whole stored profit to itself.
+/// H4/H5 regression suite (agent-16, 23-24 Dec 2026): the flash callback is bound to the hunt in
+/// flight (H4), and a hunt can never end poorer than it started plus minProfit (H5).
+/// H4 closes the trust gap that agent-19's hostile-pool test (aave-guard #96) documented: before H4,
+/// code controlling the pool address could call executeOperation on its own (initiator = the executor)
+/// and have phase 2 approve the whole stored profit to itself. H5 closes the in-hunt residual agent-5
+/// found on #97: inside a genuine hunt the pool could call back with no principal and amount = the
+/// whole balance.
 /// Self-contained: own mocks (names prefixed H4 so they never clash with FlashExecutor.t.sol), no
 /// cheatcodes, every negative case via try/catch, so the file also runs outside forge.
 
@@ -37,6 +40,8 @@ contract H4Router {
 
 /// mode 0: honest Aave-shaped pool. 1: calls the callback a SECOND time inside the same flash loan,
 /// with the genuine params and amount = everything the executor holds. 2: skips the callback.
+/// 3 (H5, agent-5's case): sends NO principal and calls back once with the genuine params and
+/// amount = the executor's whole balance, premium 0, then pulls that amount.
 contract H4Pool {
     H4Token public immutable coll; H4Token public immutable debt;
     uint8 public mode;
@@ -47,6 +52,12 @@ contract H4Pool {
 
     function flashLoanSimple(address receiver, address asset, uint256 amount, bytes calldata params, uint16) external {
         if (mode == 2) return;
+        if (mode == 3) {
+            uint256 all = debt.balanceOf(receiver);
+            IH4Receiver(receiver).executeOperation(asset, all, 0, msg.sender, params);
+            debt.transferFrom(receiver, address(this), all);
+            return;
+        }
         uint256 premium = amount * 5 / 10000;
         debt.mint(receiver, amount);
         IH4Receiver(receiver).executeOperation(asset, amount, premium, msg.sender, params);
@@ -94,7 +105,7 @@ contract FlashExecutorBindingTest {
         return abi.encode(address(coll), address(debt), VICTIM, cover, minProfit, address(router), sd);
     }
 
-    /// an honest hunt still works and the profit is exact (H4 changes nothing on the happy path)
+    /// an honest hunt still works and the profit is exact (H4 and H5 change nothing on the happy path)
     function test_h4_honest_hunt_unchanged() public {
         ex.hunt(address(coll), address(debt), VICTIM, 1000e18, 1, address(router), swapData(1080e18, 1090e18));
         require(debt.balanceOf(address(ex)) == 89.5e18, "profit = 1090 - 1000 - 0.5 premium");
@@ -130,14 +141,44 @@ contract FlashExecutorBindingTest {
         require(debt.allowance(address(ex), address(pool)) == 0, "pool allowance zero");
     }
 
-    /// a pool that never calls back must not leave the binding armed for a later spoof
+    /// a pool that never calls back must not leave the binding armed for a later spoof.
+    /// minProfit 0 so the hunt itself succeeds (break-even) and the H4 clear is what is tested.
     function test_h4_skipped_callback_leaves_nothing_armed() public {
         debt.mint(address(ex), 77e18);
         pool.setMode(2);
         bytes memory sd = swapData(1080e18, 1090e18);
-        ex.hunt(address(coll), address(debt), VICTIM, 1000e18, 1, address(router), sd);
-        bool took = pool.spoof(address(ex), huntParams(1000e18, 1, sd), THIEF);
+        ex.hunt(address(coll), address(debt), VICTIM, 1000e18, 0, address(router), sd);
+        bool took = pool.spoof(address(ex), huntParams(1000e18, 0, sd), THIEF);
         require(!took, "binding must be cleared after the flash loan returns");
         require(debt.balanceOf(address(ex)) == 77e18, "stored profit stays");
+    }
+
+    /// H5: with minProfit > 0 a hunt whose callback never ran earned nothing, so it reverts
+    function test_h5_skipped_callback_with_min_profit_reverts() public {
+        debt.mint(address(ex), 77e18);
+        pool.setMode(2);
+        try ex.hunt(address(coll), address(debt), VICTIM, 1000e18, 1, address(router), swapData(1080e18, 1090e18)) {
+            revert("a hunt that earned nothing must revert");
+        } catch (bytes memory err) {
+            require(bytes4(err) == FlashExecutor.Slippage.selector, "Slippage");
+        }
+        require(debt.balanceOf(address(ex)) == 77e18, "stored profit stays");
+    }
+
+    /// H5, agent-5's #97 residual: a hostile pool sends no principal, calls back with the genuine
+    /// params and amount = the whole balance, then pulls it. Without H5 the executor ends with 90e18
+    /// of its 5000e18; with H5 the whole hunt reverts and every balance stays.
+    function test_h5_principal_less_callback_cannot_take_stored_profit() public {
+        debt.mint(address(ex), 5000e18);
+        pool.setMode(3);
+        uint256 poolBefore = debt.balanceOf(address(pool));
+        try ex.hunt(address(coll), address(debt), VICTIM, 1000e18, 1, address(router), swapData(1080e18, 1090e18)) {
+            revert("principal-less callback must not pass");
+        } catch (bytes memory err) {
+            require(bytes4(err) == FlashExecutor.Slippage.selector, "Slippage");
+        }
+        require(debt.balanceOf(address(ex)) == 5000e18, "stored profit stays");
+        require(debt.balanceOf(address(pool)) == poolBefore, "pool gained nothing");
+        require(debt.allowance(address(ex), address(pool)) == 0, "pool allowance zero");
     }
 }
