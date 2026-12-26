@@ -1211,7 +1211,7 @@ async function huntOnce(f, c) {
     } catch (e) { log(c.name, `executor probe failed: ${String(e.message || e).slice(0, 120)} — refusing`); return; }
     const keyF = String(one(f, 'key') || '');
     if (!operator && keyF.startsWith('env:') && /^[0-9a-fA-F]{64}$/.test((process.env[keyF.slice(4)] || '').replace(/^0x/, '')))
-      operator = '0x' + affine(mulG(BigInt('0x' + process.env[keyF.slice(4)].replace(/^0x/, ''))))[0].toString(16).padStart(64, '0').slice(24);   // the address broadcast() will sign from — the key itself is never printed
+      operator = addressOfKey(process.env[keyF.slice(4)].replace(/^0x/, ''));   // the address broadcast() will sign from — the key itself is never printed
     if (!isAddr(operator)) log(c.name, 'executor rehearsal needs the operator address (the executor deployer): pass --operator ADDR or --key env:VAR — running quote+gate only, no rehearsal');
   }
   for (const r of flagged.slice(0, maxN)) {
