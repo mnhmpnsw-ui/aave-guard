@@ -11,7 +11,7 @@ const MC3 = '0xca11bde05977b3631167028862be2a173976ca11';
 // blocks on 5 Nov 2026 and the hard-coded 2 silently shrank the 14-day Base window to 1.4 days.
 const CHAINS = {
   base: ['https://base-rpc.publicnode.com', '0xa238dd80c259a72e81d7e4664a9801593f98d1c5', 50000],
-  polygon: ['https://polygon-bor-rpc.publicnode.com', '0x794a61358d6845594f94dc1db02a252b5b4814ad', 20000],
+  polygon: ['https://polygon-bor-rpc.publicnode.com', '0x794a61358d6845594f94dc1db02a252b5b4814ad', 1000],
   gnosis: ['https://rpc.gnosischain.com', '0xb50201558b00496a145fe76f7424749556e326d8', 50000],
 };
 // First block of the last `seconds`: searched by block timestamp, so a block-time change inside the window cannot bend it.
@@ -38,7 +38,7 @@ const mk = u => async (method, params) => {
       // FRESH data with 0 borrowers and 0 debt, no error, no fallback (proven 2026-12-17 by agent-24).
       // undefined throws into the retry below, then into the chain's own catch -> the last good rows stay.
       if (j.result === undefined) throw new Error('200 without result'); return j.result;
-    } catch (e) { if (i >= 3) throw e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
+    } catch (e) { if (i >= 3 || /range/i.test(e.message)) throw e; await new Promise(r => setTimeout(r, 2000 * (i + 1))); }
   }
 };
 // aggregate3((address,bool,bytes)[]) encoder/decoder for one selector + one address arg
@@ -61,14 +61,21 @@ function unagg(hex) {
   }
   return out;
 }
+// Everyone who borrowed in [from, head], four requests at a time. A public node is a pool of servers with different range
+// limits (Polygon: some take 10,000 blocks, some 1,000), so a piece refused for its size is split at once, without waiting.
+async function borrowers(rpc, pool, from, head, span) {
+  const users = new Set(), todo = [];
+  for (let a = from; a <= head; a += span) todo.push([a, Math.min(head, a + span - 1)]);
+  const read = async (a, b) => {
+    try { for (const l of await rpc('eth_getLogs', [{ address: pool, topics: [BORROW], fromBlock: hx(a), toBlock: hx(b) }])) users.add('0x' + l.topics[2].slice(26)); }
+    catch (e) { if (b - a < 200) throw e; const m = Math.floor((a + b) / 2); await read(a, m); await read(m + 1, b); }
+  };
+  await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) await read(...todo.shift()); }));
+  return users;
+}
 async function one(name, [u, pool, span]) {
   const rpc = mk(u), head = parseInt(await rpc('eth_blockNumber', []), 16), from = await firstBlockSince(rpc, head, DAYS * 86400);
-  const users = new Set();
-  for (let a = from; a <= head;) {
-    const b = Math.min(head, a + span - 1);
-    try { for (const l of await rpc('eth_getLogs', [{ address: pool, topics: [BORROW], fromBlock: hx(a), toBlock: hx(b) }])) users.add('0x' + l.topics[2].slice(26)); a = b + 1; }
-    catch (e) { if (span <= 500) throw e; span = Math.floor(span / 4); }
-  }
+  const users = await borrowers(rpc, pool, from, head, span);
   const list = [...users], rows = [];
   for (let i = 0; i < list.length; i += 150) {
     const part = list.slice(i, i + 150), res = unagg(await rpc('eth_call', [{ to: MC3, data: agg(pool, part) }, 'latest']));
