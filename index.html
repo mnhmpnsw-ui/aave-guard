@@ -221,14 +221,26 @@ const symbolOf = async t => { try { const h = strip(await call(t, enc.symbol()))
 const getJson = (u, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, { cache: "no-store", signal: c.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
 const proofP = getJson("https://guard-radar.pages.dev/v1/guard-proof", 6000).then(j => j && j.chains ? j : getJson("proof.json", 8000));
 const chainProof = {};   // one scan per network per page load
+// Snapshot entries are claims, not facts: count one only if the chain itself returns that exact log (read once per block).
+async function confirmed(logs, n, head) {
+  const key = l => [l.transactionHash, l.data, ...(l.topics || [])].join("|").toLowerCase(), real = new Map(), num = h => parseInt(h, 16);
+  const blocks = [...new Set(logs.map(l => parseInt(l.blockNumber, 16)).filter(b => Number.isInteger(b) && b >= n.from && b <= head))];
+  for (let i = 0; i < blocks.length; i += 4) {
+    const parts = await Promise.all(blocks.slice(i, i + 4).map(b => rpc("eth_getLogs", [{ address: n.guard, topics: [[T_POLICY, T_PROTECTED]], fromBlock: "0x" + b.toString(16), toBlock: "0x" + b.toString(16) }], n.rpcs)));
+    for (const p of parts) for (const l of p) real.set(key(l), l);
+  }
+  return [...new Set(logs.map(l => real.get(key(l))).filter(Boolean))].sort((a, b) => num(a.blockNumber) - num(b.blockNumber) || num(a.logIndex) - num(b.logIndex));   // the chain's entries, in chain order
+}
+
 async function scanChain(k) {
   const n = NETS[k], snap = (await proofP)?.chains?.[k];
-  const ok = !!snap && snap.guard === n.guard && snap.from === n.from && Array.isArray(snap.logs) && Number.isInteger(snap.to);
-  const head = parseInt(await rpc("eth_blockNumber", [], n.rpcs), 16), start = ok ? snap.to + 1 : n.from;
+  const head = parseInt(await rpc("eth_blockNumber", [], n.rpcs), 16);
+  const ok = !!snap && snap.guard === n.guard && snap.from === n.from && Array.isArray(snap.logs) && Number.isInteger(snap.to) && snap.to <= head + n.span;
+  const start = ok ? Math.min(snap.to, head) + 1 : n.from;
   const ranges = [];
   for (let f = start; f <= head; f += n.span) ranges.push([f, Math.min(head, f + n.span - 1)]);
   if (ranges.length > 400) throw new Error(n.name + ": " + (head - start) + " blocks to scan, too many for a browser");
-  const out = ok ? snap.logs.slice() : [];
+  const out = ok ? await confirmed(snap.logs, n, head) : [];
   for (let i = 0; i < ranges.length; i += 4) {
     const parts = await Promise.all(ranges.slice(i, i + 4).map(([a, b]) => rpc("eth_getLogs", [{ address: n.guard, topics: [[T_POLICY, T_PROTECTED]], fromBlock: "0x" + a.toString(16), toBlock: "0x" + b.toString(16) }], n.rpcs)));
     for (const p of parts) out.push(...p);
