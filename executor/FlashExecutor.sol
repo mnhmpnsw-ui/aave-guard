@@ -29,13 +29,35 @@ pragma solidity 0.8.28;
 ///   H3 · the router's collateral allowance is zeroed after the swap (the house pattern — AaveGuard4
 ///        does the same in its own swap), so a partial fill never leaves a standing approval.
 ///
+///   H4 (23 Dec 2026, agent-16, closing the trust gap agent-19's hostile-pool test documented in
+///        aave-guard #96) · the callback is BOUND to the hunt in flight. `hunt` stores the hash of
+///        the params it hands to the pool and clears it when the flash loan returns; the callback
+///        runs only if its params hash equals that value, and consumes it (one callback per hunt).
+///        Before H4, code that controls the pool address (for Aave: its upgradeable implementation)
+///        could call `executeOperation` on its own with initiator = this contract and harmless
+///        params; phase 2 then approved `amount + premium` with `amount` = the whole stored profit,
+///        and the pool pulled it. With H4 such a call reverts (Untrusted) outside a hunt, and inside
+///        a hunt only the operator's own params pass, once. Cost: one warm SSTORE pair per hunt
+///        (plain storage, no transient storage, so no EVM-version dependency).
+///
+///   H5 (24 Dec 2026, agent-16, closing the in-hunt residual agent-5 found on aave-guard #97) · the
+///        hunt checks its own NET result. Inside a genuine hunt a hostile pool could still call back
+///        with the operator's params but send no principal and claim `amount` = the whole executor
+///        balance: `held` reads 0, the floor passes on the sale alone, phase 2 approves the whole
+///        balance and the pool pulls it. `hunt` now reads the debt balance before the flash loan and,
+///        after it returns, zeroes the pool allowance and reverts Slippage unless the balance grew by
+///        at least `minProfit`. The honest path already ends at >= before + minProfit, so it is
+///        unchanged; any hunt that ends poorer than it started reverts as a whole.
+///
 /// Dust policy: collateral left over after a partial sell is NEVER re-sold by a later hunt — it sits
 /// here until the operator claims it.
 /// useAToken=false is deliberate: the executor wants the underlying asset in one step, not an aToken
 /// credit it would have to withdraw.
 /// Trust model (same as the draft and the guard): the pool and the two routers are fixed at
 /// deployment; swapData is operator-built and trusted to sell into `debt`; a bad quote reverts on the
-/// Slippage bound with every balance intact.
+/// Slippage bound with every balance intact. Inside a hunt the pool still receives the allowances that
+/// hunt stages (debtToCover, then amount + premium), but with H5 no hunt can end with less of the debt
+/// asset than it started with plus minProfit; H4 removes its reach to stored profit outside a hunt.
 
 interface IERC20 {
     function balanceOf(address) external view returns (uint256);
@@ -74,15 +96,18 @@ contract FlashExecutor {
     address public immutable routerA;   // ParaSwap Augustus v6.2 (the guard's routerA)
     address public immutable routerB;   // KyberSwap meta-aggregation router v2 (the guard's routerB)
 
+    /// H4: keccak256 of the params of the hunt in flight; zero outside a hunt and after its callback ran.
+    bytes32 private pendingHunt;
+
     event Seized(address indexed user, address indexed collateral, address indexed debt, uint256 debtToCover, uint256 collateralSeized, uint256 profit, uint256 premium);
     event Claimed(address indexed asset, address indexed to, uint256 amount);
 
-    error Untrusted();    // executeOperation called by anyone but the pool, or with a foreign initiator
+    error Untrusted();    // executeOperation called by anyone but the pool, with a foreign initiator, or outside the hunt in flight (H4)
     error NotOperator();
     error Params();       // flash asset != the debt the plan was built for
     error Router();       // swap target is not one of the two fixed routers, or the swap itself failed
     error NothingSeized();
-    error Slippage();     // swap yielded < debtToCover + premium + minProfit
+    error Slippage();     // swap yielded < debtToCover + premium + minProfit, or the hunt's net debt gain < minProfit (H5)
 
     modifier onlyOperator() {
         if (msg.sender != operator) revert NotOperator();
@@ -101,16 +126,31 @@ contract FlashExecutor {
     /// of breaking even. The keeper never sends a hunt that did not already pass the off-chain gates.
     function hunt(address collateral, address debt, address user, uint256 debtToCover, uint256 minProfit, address router, bytes calldata swapData) external onlyOperator {
         bytes memory params = abi.encode(collateral, debt, user, debtToCover, minProfit, router, swapData);
+        uint256 before = IERC20(debt).balanceOf(address(this));  // H5: the hunt's own baseline
+        pendingHunt = keccak256(params);                          // H4: arm the one callback this hunt expects
         IPool(pool).flashLoanSimple(address(this), debt, debtToCover, params, 0);
+        delete pendingHunt;                                       // H4: never leave it armed (pool skipped the callback)
+        // H5: whatever the pool did inside the flash loan, it keeps no allowance and the hunt must end
+        // at least minProfit richer in the debt asset than it started, or everything reverts.
+        Tok.approve(debt, pool, 0);
+        if (IERC20(debt).balanceOf(address(this)) < before + minProfit) revert Slippage();
     }
 
-    /// Aave v3 flash-loan callback. Only the pool may call it, and only with this contract as the initiator.
+    /// Aave v3 flash-loan callback. Only the pool may call it, only with this contract as the initiator,
+    /// and only once, with the params of the hunt in flight (H4).
     function executeOperation(address asset, uint256 amount, uint256 premium, address initiator, bytes calldata params) external returns (bool) {
         if (msg.sender != pool || initiator != address(this)) revert Untrusted();
         (address collateral, address debt, address user, uint256 debtToCover, uint256 minProfit, address router, bytes memory swapData) =
             abi.decode(params, (address, address, address, uint256, uint256, address, bytes));
         if (debt != asset) revert Params();
         if (router != routerA && router != routerB) revert Router();
+        // H4: the callback must belong to the hunt in flight, and it is consumed here (a second
+        // callback inside the same hunt, or any callback outside one, reverts). Checked after the
+        // cheap shape checks only so the existing Params/Router regression tests keep their error;
+        // every path reverts before any state changes, so the order does not affect safety.
+        bytes32 armed = pendingHunt;
+        if (armed == bytes32(0) || keccak256(params) != armed) revert Untrusted();
+        delete pendingHunt;
 
         // #26 fold (agent-14's debt bound, agent-5's corrected form, 16 Dec): `held` is the executor's
         // debt balance BEFORE the flash principal landed — the pool has already minted `amount` when
