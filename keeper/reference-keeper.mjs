@@ -422,16 +422,29 @@ const encSetPolicyBySig = (p) => callData('setPolicyBySig(address,uint64,uint64,
   addrW(p.user), word(p.policy.trigger), word(p.policy.target), word(p.policy.fee), word(p.policy.slip),
   addrW(p.policy.referrer || ZERO), word(p.policy.deadline), word(p.policy.v),
   String(p.policy.r || '00').replace(/^0x/, '').padStart(64, '0'), String(p.policy.s || '00').replace(/^0x/, '').padStart(64, '0'));
-const encPermitCollateral = (pm) => callData('permitCollateral(address,address,uint256,uint256,uint8,bytes32,bytes32)',
-  addrW(pm.asset), addrW(pm.owner || ZERO), word(pm.value), word(pm.deadline), word(pm.v),
+const encPermitCollateral = (pm, owner) => callData('permitCollateral(address,address,uint256,uint256,uint8,bytes32,bytes32)',
+  addrW(pm.asset), addrW(owner), word(pm.value), word(pm.deadline), word(pm.v),
   String(pm.r || '00').replace(/^0x/, '').padStart(64, '0'), String(pm.s || '00').replace(/^0x/, '').padStart(64, '0'));
+// The owner in a permit is always the borrower who signed up. The page's message names none, and one named there is only a claim.
+const permitCalls = (s) => (s.permits || []).filter((pm) => isAddr(pm.asset)).map((pm) => encPermitCollateral(pm, s.user));
 async function verifySignupOnChain(c, s) {
-  const calls = [encSetPolicyBySig(s)];
-  for (const pm of s.permits || []) if (isAddr(pm.asset)) calls.push(encPermitCollateral(pm));
+  const calls = [...permitCalls(s), encSetPolicyBySig(s)];
   const data = encBytesArray(calls);
-  try { await chainCall(c, c.guard, data); return { ok: true, calls: calls.length, data }; }
-  catch (e) { return { ok: false, why: String(e.message || e).slice(0, 140) }; }
+  try {
+    await chainCall(c, c.guard, data);                        // the policy: a wrong key, a used nonce or a passed deadline reverts
+    if (calls.length === 1) return { ok: true, calls: 1, covers: 0, data };
+    // The guard passes over a permit that does not work, so the call above says nothing about them. Only the allowance does:
+    // the same multicall once more, then what the guard may take of each collateral, all in one eth_call.
+    const assets = [...new Set(s.permits.filter((pm) => isAddr(pm.asset)).map((pm) => pm.asset.toLowerCase()))].slice(0, 8);
+    const tokens = (await Promise.all(assets.map((a) => reserveOf(c, a)))).map((x) => x.aToken).filter((a) => a && BigInt(a) !== 0n);
+    const parts = decodeAggregate3(await chainCall(c, MULTICALL3, encAggregate3([{ to: c.guard, data }, ...tokens.map((a) => ({ to: a, data: callData('allowance(address,address)', addrW(s.user), addrW(c.guard)) }))])));
+    const covers = parts.slice(1).filter((x) => x && x !== '0x' && BigInt(x) > 0n).length;
+    return covers ? { ok: true, calls: calls.length, covers, data } : { ok: false, why: 'the policy is signed, but no permit works: the guard could take no collateral' };
+  } catch (e) { return { ok: false, why: String(e.message || e).slice(0, 140) }; }
 }
+// The policy to act on: the one on chain, or for a sign-up that is not there yet the signed one, which goes on chain in the same transaction.
+const actingPolicy = (t, onChain) => onChain.trigger > 0n ? { ...onChain, signup: null }
+  : t.signup ? { trigger: t.policy.trigger, target: t.policy.target, feeBps: t.policy.fee, slipBps: t.policy.slip, signup: t.signup } : null;
 
 // ── 9. sizing — the KEEPER.md formula, verbatim ──
 // c collateral USD, d debt USD, lt the pool's average liquidation threshold, ltC the taken collateral's threshold,
@@ -534,8 +547,7 @@ function encProtect(c, user, j) {
 }
 async function buildAction(c, user, sized, signup) {
   const calls = [];
-  if (signup) for (const pm of signup.permits || []) if (isAddr(pm.asset)) calls.push(encPermitCollateral(pm));
-  if (signup) calls.push(encSetPolicyBySig(signup));
+  if (signup) calls.push(...permitCalls(signup), encSetPolicyBySig(signup));
   if (sized.ready && sized.swap) {
     calls.push(encProtect(c, user, { collateral: sized.collateral.asset, debt: sized.debt.asset, repay: sized.repay, take: sized.take, swapTarget: sized.swap.router, swapData: sized.swap.swapData }));
     return { ok: true, data: encBytesArray(calls), kind: 'protect' + (signup ? '+signup' : '') };
@@ -837,6 +849,22 @@ function applyRpc2(f) {
 }
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
+// EIP-712 by hand: the two signatures the page asks a borrower for, in the page's own message shape (no owner in a permit).
+const typedHash = (separator, typeText, ...args) => keccak256(h2b('1901' + separator.slice(2) + keccakHex(h2b(keccakHex(Buffer.from(typeText)).replace(/^0x/, '') + args.join(''))).replace(/^0x/, '')));
+function signParts(hash, keyHex) { const { r, s, rec } = ecdsaSign(hash, keyHex); return { v: 27 + Number(rec), r: '0x' + word(r), s: '0x' + word(s) }; }
+async function sampleSignup(c, asset) {
+  const key = word(1), user = addressOfKey(key), deadline = Math.floor(Date.now() / 1000) + 3600, value = 10n ** 18n;
+  const { aToken } = await reserveOf(c, asset);
+  const [guardDom, tokDom, gNonce, tNonce] = await Promise.all([chainCall(c, c.guard, selData('DOMAIN_SEPARATOR()')), chainCall(c, aToken, selData('DOMAIN_SEPARATOR()')),
+    chainCall(c, c.guard, callData('nonces(address)', addrW(user))), chainCall(c, aToken, callData('nonces(address)', addrW(user)))]);
+  const p = { trigger: 1500000000000000000n, target: 1800000000000000000n, fee: 50, slip: 100, referrer: ZERO, nonce: BigInt(gNonce), deadline };
+  const ps = signParts(typedHash(guardDom, 'Policy(address user,uint64 trigger,uint64 target,uint16 feeBps,uint16 slipBps,address referrer,uint256 nonce,uint256 deadline)',
+    addrW(user), word(p.trigger), word(p.target), word(p.fee), word(p.slip), addrW(p.referrer), word(p.nonce), word(deadline)), key);
+  const pm = signParts(typedHash(tokDom, 'Permit(address owner,address spender,uint256 value,uint256 nonce,uint256 deadline)',
+    addrW(user), addrW(c.guard), word(value), word(BigInt(tNonce)), word(deadline)), key);
+  return { user, policy: { ...p, ...ps }, permits: [{ asset, value: String(value), deadline: String(deadline), ...pm }] };
+}
+
 async function cmdSelftest(f) {
   let fail = 0; const chk = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!ok) fail++; };
   chk('keccak("") vector', keccakHex(Buffer.alloc(0)) === '0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470');
@@ -867,6 +895,20 @@ async function cmdSelftest(f) {
     ];
     const exBad = VX.filter((v) => encExecutorHunt(...v.a) !== v.w);
     chk('executor hunt calldata == solc 0.8.28 encoder (3 cast vectors)', exBad.length === 0, exBad.length ? `MISMATCH at vector ${VX.indexOf(exBad[0]) + 1}` : `3/3 byte-identical (selector 0xbcc825cd, offset 0xe0, dynamic tail)`);
+  }
+  {   // sign-ups: the permits belong to the borrower, whatever the message says, and a signed policy that is not on chain yet is acted on
+    const user = '0x' + '5a'.repeat(20), other = '0x' + 'de'.repeat(20), one32 = '0x' + '11'.repeat(32);
+    const pm = { asset: '0x' + 'a1'.repeat(20), value: '1000', deadline: '1900000000', v: 27, r: one32, s: one32 };
+    const signup = { user, policy: { trigger: '1500000000000000000', target: '1800000000000000000', fee: 50, slip: 100, referrer: ZERO, nonce: '0', deadline: '1900000000', v: 27, r: one32, s: one32 }, permits: [pm, { ...pm, owner: other }] };
+    const owners = permitCalls(signup).map((d) => d.slice(10).match(/.{64}/g)[1]);
+    chk('permit owner is the borrower (the page names none)', owners[0] === addrW(user), `second word ${owners[0].slice(24, 34)}…`);
+    chk('an owner named in the message is ignored', owners[1] === addrW(user), `second word ${owners[1].slice(24, 34)}…`);
+    const act = await buildAction({ pool: other }, user, { ready: true, swap: { router: other, swapData: '0x01' }, collateral: { asset: pm.asset }, debt: { asset: other }, repay: 1n, take: 1n }, signup);
+    chk('the action carries those permits and the policy', act.ok && permitCalls(signup).every((d) => act.data.includes(d.slice(2))) && act.data.includes(encSetPolicyBySig(signup).slice(2)), act.kind);
+    const t = { policy: { trigger: 15n, target: 18n, fee: 50, slip: 100 }, signup }, none = { trigger: 0n, target: 0n, feeBps: 0, slipBps: 0 }, there = { trigger: 12n, target: 14n, feeBps: 30, slipBps: 40 };
+    chk('a sign-up that is not on chain yet is acted on by its signed policy', actingPolicy(t, none)?.trigger === 15n && actingPolicy(t, none).signup === signup);
+    chk('once a policy is on chain it counts, and the signature is not sent again', actingPolicy(t, there).trigger === 12n && actingPolicy(t, there).signup === null);
+    chk('a policy switched off on chain is left alone', actingPolicy({ policy: t.policy }, none) === null);
   }
   {   // encProtect: Job is a DYNAMIC tuple -> the ABI head needs the offset word 0x60 between user and the tuple
       // (agent-5 P0-A, 17 Dec; main put the tuple body right after user, so the head walked one word short).
@@ -931,6 +973,11 @@ async function cmdSelftest(f) {
       chk(`${c.name} policy() read`, pol.trigger === 0n, `dead policy trigger=${pol.trigger}`);
       const fake = await verifySignupOnChain(c, { user: '0x000000000000000000000000000000000000dEaD', policy: { trigger: 1500000000000000000n, target: 1900000000000000000n, fee: 50, slip: 50, referrer: ZERO, deadline: Math.floor(Date.now() / 1000) + 600, v: 27, r: '00', s: '00' }, permits: [] });
       chk(`${c.name} sign-up eth_call check`, fake.ok === false, `fake signature refused by the chain as expected (${fake.why?.slice(0, 60)})`);
+      // a sign-up as the page publishes it, signed here with key 1 (a key everybody has) and judged by the real guard and aToken; eth_call only
+      const real = await sampleSignup(c, probe), v = await verifySignupOnChain(c, real);
+      chk(`${c.name} page-shaped sign-up accepted, its permit works`, v.ok && v.covers === 1, v.ok ? `${v.covers} collateral the guard may take after ${v.calls} calls` : v.why);
+      const copy = await verifySignupOnChain(c, { ...real, permits: real.permits.map((pm) => ({ ...pm, value: '1' })) });
+      chk(`${c.name} a real policy with a broken permit is refused`, copy.ok === false && /no permit works/.test(copy.why), copy.why);
       // hunt-mode live proofs (issue #6 step): multicall3 batch read + Borrow topic shape + bonus word
       const m3code = await rpc(c.rpc, 'eth_getCode', [MULTICALL3, 'latest']).then((x) => (x.length - 2) / 2).catch(() => 0);
       chk(`${c.name} multicall3 deployed`, m3code > 500, `${m3code} bytes of code at ${MULTICALL3}`);
@@ -1105,8 +1152,8 @@ async function watchOnce(f, c, relayEvents) {
     if (hf >= t.policy.trigger) { log(c.name, `user ${t.user.slice(0, 12)}… healthy (hf=${Number(hf) / 1e18})`); continue; }
     const px = await policyOnChainX(c, t.user);           // re-verify the policy cross-checked, use the freshest values
     if (!px.agree) { log(c.name, `user ${t.user.slice(0, 12)}… policy read unverified: ${px.why} — skipping`); continue; }
-    const pol = px.policy;
-    if (pol.trigger === 0n) { log(c.name, `user ${t.user.slice(0, 12)}… policy cleared on chain since discovery — skipping`); continue; }
+    const pol = actingPolicy(t, px.policy);
+    if (!pol) { log(c.name, `user ${t.user.slice(0, 12)}… policy cleared on chain since discovery — skipping`); continue; }
     const openLine = 1000000000000000000n + (pol.trigger - 1000000000000000000n) / 2n;
     const ep = await epochOf(c); const slot = await slotOf(c, ep);
     if (hf >= openLine && slot.holder !== ZERO) { log(c.name, `user ${t.user.slice(0, 12)}… in the slot band, holder=${slot.holder} — only the holder may act`); continue; }
@@ -1130,9 +1177,9 @@ async function watchOnce(f, c, relayEvents) {
       const okRouter = sized.swap.router.toLowerCase() === g.routerA.toLowerCase() || sized.swap.router.toLowerCase() === g.routerB.toLowerCase();
       if (!okRouter) { log(c.name, `paraswap router ${sized.swap.router.slice(0, 12)}… is not one of the guard's fixed routers — skipping`); sized.swap = null; }
     } catch (e) { log(c.name, 'paraswap unavailable:', String(e.message || e).slice(0, 90)); sized.swap = null; }
-    const act = await buildAction(c, t.user, sized, t.signup);
+    const act = await buildAction(c, t.user, sized, pol.signup);
     if (!act.ok) { log(c.name, `cannot build the action yet: ${act.why}`); continue; }
-    try { await chainCall(c, c.guard, act.data); log(c.name, `SIMULATION OK — ${act.kind} (${(act.data.length - 2) / 2} bytes of calldata)${t.signup ? ' incl. sign-up submission' : ''}`); }
+    try { await chainCall(c, c.guard, act.data); log(c.name, `SIMULATION OK — ${act.kind} (${(act.data.length - 2) / 2} bytes of calldata)${pol.signup ? ' incl. sign-up submission' : ''}`); }
     catch (e) { log(c.name, `simulation reverts: ${String(e.message || e).slice(0, 140)}`); continue; }
     if (one(f, 'send') === undefined) { log(c.name, 'dry-run: nothing sent (add --send --key env:VAR to broadcast)'); continue; }
     const keyEnv = String(one(f, 'key') || '');
