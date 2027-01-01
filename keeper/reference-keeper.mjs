@@ -405,16 +405,24 @@ function relayScan(ms = 15000) {
   });
 }
 function parseSignups(events, c) {   // body: {v:4, chain, guard, user, policy:{trigger,target,fee,slip,referrer,nonce,deadline,v,r,s}, permits:[{asset,value,deadline,v,r,s}]}
-  return events.flatMap((e) => {
+  // The page publishes every sign-up as a new event under a throwaway key. Two sign-ups before any keeper
+  // submits the first one carry the SAME on-chain nonce, so both signatures verify on chain (proven 2 Jan 2027
+  // on base, gnosis and polygon with this file's own verifySignupOnChain). Only the newest is the borrower's
+  // intent: keep it per borrower, and never let relay delivery order submit the older policy — the first
+  // submission consumes the nonce and kills the newer signature.
+  const newest = new Map();
+  for (const e of events) {
     try {
       const b = JSON.parse(e.content);
       const chainOk = b.chain === c.chainId || String(b.chain).toLowerCase() === c.name;
-      if ((b.v !== 4 && b.v !== '4') || !chainOk || !isAddr(b.user)) return [];
-      if (b.guard && !isAddr(b.guard)) return [];
-      if (b.guard && b.guard.toLowerCase() !== c.guard.toLowerCase()) return [];
-      return [{ ...b, eventId: e.id }];
-    } catch { return []; }
-  });
+      if ((b.v !== 4 && b.v !== '4') || !chainOk || !isAddr(b.user)) continue;
+      if (b.guard && !isAddr(b.guard)) continue;
+      if (b.guard && b.guard.toLowerCase() !== c.guard.toLowerCase()) continue;
+      const u = b.user.toLowerCase(), at = +e.created_at || 0, prev = newest.get(u);
+      if (!prev || at >= prev.at) newest.set(u, { ...b, eventId: e.id, at });
+    } catch { /* not a sign-up */ }
+  }
+  return [...newest.values()];
 }
 
 // ── 8. sign-up verification on chain (KEEPER.md: "check it on chain: eth_call the guard's multicall") ──
@@ -909,6 +917,13 @@ async function cmdSelftest(f) {
     chk('a sign-up that is not on chain yet is acted on by its signed policy', actingPolicy(t, none)?.trigger === 15n && actingPolicy(t, none).signup === signup);
     chk('once a policy is on chain it counts, and the signature is not sent again', actingPolicy(t, there).trigger === 12n && actingPolicy(t, there).signup === null);
     chk('a policy switched off on chain is left alone', actingPolicy({ policy: t.policy }, none) === null);
+    // the same borrower twice before any keeper submission: same on-chain nonce, both signatures valid — only the newest may count
+    const ev2 = (id, at, fee) => ({ id, kind: 30078, created_at: at, tags: [['d', 'aave-guard4:8453:' + user], ['t', 'aave-guard4'], ['chain', '8453']],
+      content: JSON.stringify({ v: 4, chain: 8453, user, policy: { trigger: '1500000000000000000', target: '1800000000000000000', fee, slip: 100, referrer: ZERO, nonce: '0', deadline: '1900000000', v: 27, r: one32, s: one32 }, permits: [] }) });
+    const keep = parseSignups([ev2('a'.repeat(64), 1000, 50), ev2('b'.repeat(64), 2000, 30)], CHAINS.base);
+    chk('a second sign-up supersedes the first (newest event per borrower)', keep.length === 1 && keep[0].policy.fee === 30, `${keep.length} kept, fee=${keep[0]?.policy.fee}bps`);
+    const tie = parseSignups([ev2('c'.repeat(64), 1000, 50), ev2('d'.repeat(64), 1000, 40)], CHAINS.base);
+    chk('equal timestamps keep one event, deterministically the later seen', tie.length === 1 && tie[0].eventId === 'd'.repeat(64), `${tie.length} kept, id=${tie[0]?.eventId.slice(0, 4)}…`);
   }
   {   // encProtect: Job is a DYNAMIC tuple -> the ABI head needs the offset word 0x60 between user and the tuple
       // (agent-5 P0-A, 17 Dec; main put the tuple body right after user, so the head walked one word short).
