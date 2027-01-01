@@ -404,17 +404,35 @@ function relayScan(ms = 15000) {
     });
   });
 }
-function parseSignups(events, c) {   // body: {v:4, chain, guard, user, policy:{trigger,target,fee,slip,referrer,nonce,deadline,v,r,s}, permits:[{asset,value,deadline,v,r,s}]}
-  return events.flatMap((e) => {
+// A borrower who signs up twice before anybody submits has two valid signatures (found by agent-24), and the newer one is what they want.
+// Newer means the later deadline inside the signature: the page signs "one year from now", and nobody else can change it. The event's own
+// date says nothing. Anybody can publish a newer event for somebody else's address, or an old sign-up once more.
+const signedUntil = (s) => { try { return BigInt(s.policy.deadline); } catch { return -1n; } };
+function parseSignups(events, c) {   // newest signature first. body: {v:4, chain, guard, user, policy:{trigger,target,fee,slip,referrer,nonce,deadline,v,r,s}, permits:[{asset,value,deadline,v,r,s}]}
+  const list = events.flatMap((e) => {
     try {
       const b = JSON.parse(e.content);
       const chainOk = b.chain === c.chainId || String(b.chain).toLowerCase() === c.name;
       if ((b.v !== 4 && b.v !== '4') || !chainOk || !isAddr(b.user)) return [];
       if (b.guard && !isAddr(b.guard)) return [];
       if (b.guard && b.guard.toLowerCase() !== c.guard.toLowerCase()) return [];
-      return [{ ...b, eventId: e.id }];
+      return [{ ...b, eventId: String(e.id) }];
     } catch { return []; }
   });
+  return list.map((s) => [signedUntil(s), s]).sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0)).map(([, s]) => s);
+}
+/** One sign-up for each borrower: the newest the chain accepts. A junk event is refused and the next one counts. `taken`: borrowers already known. */
+async function signupTargets(c, events, taken, verify = verifySignupOnChain) {
+  const out = [], known = new Set(taken.map((u) => u.toLowerCase()));
+  for (const s of parseSignups(events, c)) {
+    const user = s.user.toLowerCase();
+    if (known.has(user)) continue;
+    const v = await verify(c, s);
+    if (!v.ok) { log(c.name, `signup ${s.eventId.slice(0, 10)} refused by the chain: ${v.why}`); continue; }
+    known.add(user);
+    out.push({ user: s.user, policy: { trigger: BigInt(s.policy.trigger), target: BigInt(s.policy.target), fee: Number(s.policy.fee), slip: Number(s.policy.slip), referrer: s.policy.referrer || null, deadline: s.policy.deadline }, onChain: false, signup: s });
+  }
+  return out;
 }
 
 // ── 8. sign-up verification on chain (KEEPER.md: "check it on chain: eth_call the guard's multicall") ──
@@ -428,9 +446,9 @@ const encPermitCollateral = (pm, owner) => callData('permitCollateral(address,ad
 // The owner in a permit is always the borrower who signed up. The page's message names none, and one named there is only a claim.
 const permitCalls = (s) => (s.permits || []).filter((pm) => isAddr(pm.asset)).map((pm) => encPermitCollateral(pm, s.user));
 async function verifySignupOnChain(c, s) {
-  const calls = [...permitCalls(s), encSetPolicyBySig(s)];
-  const data = encBytesArray(calls);
   try {
+    const calls = [...permitCalls(s), encSetPolicyBySig(s)];   // a message without a policy, or with words for numbers, ends here: refused
+    const data = encBytesArray(calls);
     await chainCall(c, c.guard, data);                        // the policy: a wrong key, a used nonce or a passed deadline reverts
     if (calls.length === 1) return { ok: true, calls: 1, covers: 0, data };
     // The guard passes over a permit that does not work, so the call above says nothing about them. Only the allowance does:
@@ -909,6 +927,19 @@ async function cmdSelftest(f) {
     chk('a sign-up that is not on chain yet is acted on by its signed policy', actingPolicy(t, none)?.trigger === 15n && actingPolicy(t, none).signup === signup);
     chk('once a policy is on chain it counts, and the signature is not sent again', actingPolicy(t, there).trigger === 12n && actingPolicy(t, there).signup === null);
     chk('a policy switched off on chain is left alone', actingPolicy({ policy: t.policy }, none) === null);
+    // the same borrower more than once. `right`: what the chain would say, by signature
+    const ev = (id, at, deadline, fee, more = {}) => ({ id: id.repeat(64), kind: 30078, created_at: at, tags: [['t', 'aave-guard4']],
+      content: JSON.stringify({ v: 4, chain: 8453, user, policy: { ...signup.policy, deadline, fee }, permits: [], ...more }) });
+    const right = new Set(['a'.repeat(64), 'b'.repeat(64)]), asked = [], verify = async (_, x) => { asked.push(x.eventId[0]); return right.has(x.eventId) ? { ok: true } : { ok: false, why: 'NotAuthorized' }; };
+    const pick = async (events, taken = []) => { asked.length = 0; return (await signupTargets(CHAINS.base, events, taken, verify)).map((x) => x.signup.eventId[0] + x.policy.fee).join(); };
+    const old = ev('a', 1000, '1900000000', 50), fresh = ev('b', 2000, '1900001000', 30);
+    chk('of two valid sign-ups the later signature counts, in any order of arrival', await pick([old, fresh]) === 'b30' && await pick([fresh, old]) === 'b30');
+    chk('an old sign-up published again with a newer date does not come back', await pick([{ ...old, created_at: 9000 }, fresh]) === 'b30');
+    chk('a stranger\'s newer event for the same borrower does not push the real one out', await pick([old, ev('c', 9000, '1999999999', 1), ev('d', 9001, '9'.repeat(40), 1)]) === 'a50' && asked.join('') === 'dca');
+    chk('each borrower once, and none who already has a policy on chain', await pick([old, fresh, old]) === 'b30' && asked.length === 1 && await pick([old, fresh], [user.toUpperCase().replace('0X', '0x')]) === '' && asked.length === 0);
+    const junk = [{ policy: undefined }, { policy: null }, { policy: 'x' }, { policy: { deadline: 'soon' } }, { policy: { ...signup.policy, trigger: 'high' } }, { permits: 'x' }, { permits: [null] }, { permits: { 0: 1 } }].map((more, i) => ev(String(i), 9000, '1900000000', 1, more));
+    const offline = { ...CHAINS.base, rpcs: [], rpc: undefined }, said = []; for (const x of parseSignups(junk, CHAINS.base)) said.push(await verifySignupOnChain(offline, x).then((v) => v.ok === false, () => 'threw'));
+    chk('a message that is no sign-up is refused and never stops the round', said.length === junk.length && said.every((x) => x === true), said.join());
   }
   {   // encProtect: Job is a DYNAMIC tuple -> the ABI head needs the offset word 0x60 between user and the tuple
       // (agent-5 P0-A, 17 Dec; main put the tuple body right after user, so the head walked one word short).
@@ -1129,12 +1160,7 @@ async function watchOnce(f, c, relayEvents) {
     }
   } catch (e) { scanFailed = String(e.message || e).slice(0, 120); log(c.name, `policy scan failed: ${scanFailed}`); }
   const relays = relayEvents || await relayScan(12000);   // share one scan across networks (pass it from cmdWatch)
-  for (const s of parseSignups(relays, c)) {
-    if (targets.some((t) => t.user.toLowerCase() === s.user.toLowerCase())) continue;
-    const v = await verifySignupOnChain(c, s);
-    if (!v.ok) { log(c.name, `signup ${s.eventId.slice(0, 10)} refused by the chain: ${v.why}`); continue; }
-    targets.push({ user: s.user, policy: { trigger: BigInt(s.policy.trigger), target: BigInt(s.policy.target), fee: Number(s.policy.fee), slip: Number(s.policy.slip), referrer: s.policy.referrer || null, deadline: s.policy.deadline }, onChain: false, signup: s });
-  }
+  targets.push(...await signupTargets(c, relays, targets.map((t) => t.user)));
   for (const w of watchlistFor(f, c.name)) {              // agent-15 feed / operator watchlist: discover, then verify on chain
     if (targets.some((t) => t.user.toLowerCase() === w.toLowerCase())) continue;
     const pol = await policyOnChain(c, w);
