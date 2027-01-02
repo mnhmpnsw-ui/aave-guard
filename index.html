@@ -221,14 +221,26 @@ const symbolOf = async t => { try { const h = strip(await call(t, enc.symbol()))
 const getJson = (u, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(u, { cache: "no-store", signal: c.signal }).then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(t)); };
 const proofP = getJson("https://guard-radar.pages.dev/v1/guard-proof", 6000).then(j => j && j.chains ? j : getJson("proof.json", 8000));
 const chainProof = {};   // one scan per network per page load
+// Snapshot entries are claims, not facts: count one only if the chain itself returns that exact log (read once per block).
+async function confirmed(logs, n, head) {
+  const key = l => [l.transactionHash, l.data, ...(l.topics || [])].join("|").toLowerCase(), real = new Map(), num = h => parseInt(h, 16);
+  const blocks = [...new Set(logs.map(l => parseInt(l.blockNumber, 16)).filter(b => Number.isInteger(b) && b >= n.from && b <= head))];
+  for (let i = 0; i < blocks.length; i += 4) {
+    const parts = await Promise.all(blocks.slice(i, i + 4).map(b => rpc("eth_getLogs", [{ address: n.guard, topics: [[T_POLICY, T_PROTECTED]], fromBlock: "0x" + b.toString(16), toBlock: "0x" + b.toString(16) }], n.rpcs)));
+    for (const p of parts) for (const l of p) real.set(key(l), l);
+  }
+  return [...new Set(logs.map(l => real.get(key(l))).filter(Boolean))].sort((a, b) => num(a.blockNumber) - num(b.blockNumber) || num(a.logIndex) - num(b.logIndex));   // the chain's entries, in chain order
+}
+
 async function scanChain(k) {
   const n = NETS[k], snap = (await proofP)?.chains?.[k];
-  const ok = !!snap && snap.guard === n.guard && snap.from === n.from && Array.isArray(snap.logs) && Number.isInteger(snap.to);
-  const head = parseInt(await rpc("eth_blockNumber", [], n.rpcs), 16), start = ok ? snap.to + 1 : n.from;
+  const head = parseInt(await rpc("eth_blockNumber", [], n.rpcs), 16);
+  const ok = !!snap && snap.guard === n.guard && snap.from === n.from && Array.isArray(snap.logs) && Number.isInteger(snap.to) && snap.to <= head + n.span;
+  const start = ok ? Math.min(snap.to, head) + 1 : n.from;
   const ranges = [];
   for (let f = start; f <= head; f += n.span) ranges.push([f, Math.min(head, f + n.span - 1)]);
   if (ranges.length > 400) throw new Error(n.name + ": " + (head - start) + " blocks to scan, too many for a browser");
-  const out = ok ? snap.logs.slice() : [];
+  const out = ok ? await confirmed(snap.logs, n, head) : [];
   for (let i = 0; i < ranges.length; i += 4) {
     const parts = await Promise.all(ranges.slice(i, i + 4).map(([a, b]) => rpc("eth_getLogs", [{ address: n.guard, topics: [[T_POLICY, T_PROTECTED]], fromBlock: "0x" + a.toString(16), toBlock: "0x" + b.toString(16) }], n.rpcs)));
     for (const p of parts) out.push(...p);
@@ -566,7 +578,11 @@ fetch("atrisk.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).th
   const missing = Object.keys(NETS).filter(n => !j.chains.some(c => c.chain === n));
   const scanDays = Math.max(...j.chains.map(c => c.days || 0));
   $("riskNote").textContent = (age > 24 * 60 ? "Stale snapshot — treat these numbers as history, not the current market. " : "") + "Aave v3 borrowers found with health below " + j.maxHf + (scanDays ? ", among addresses that borrowed in the last " + scanDays + " days with debt of $50 or more" : ", among recent borrowers with debt of $50 or more") + ". Older positions are not scanned, so these counts are a lower bound, not the whole market. Snapshot " + (age < 120 ? age + " min" : Math.round(age / 60) + " h") + " ago." + (stale.length ? " Chains whose own snapshot is older than 24 h or undated (" + stale.map(c => c.chain).join(", ") + "): their numbers are history, not the current market." : "") + (missing.length ? " No snapshot at all for: " + missing.join(", ") + " — unknown, not zero." : "");
-  $("riskStats").innerHTML = j.chains.map(c => { const m = cage(c); return '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk found, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators' + (m === null ? ' — snapshot age unknown, treat as history' : m > 24 * 60 ? ' — snapshot ' + Math.round(m / 60) + ' h old, treat as history' : '') + '</span></div>'; }).join("") + missing.map(n => '<div class="stat"><b>?</b><span>' + esc(n) + ': no snapshot for this chain — unknown, not zero</span></div>').join("");
+  // The bold number and the debt are the PLAIN positions (price-crash risk, the list below). The eMode aggregate is
+  // named beside them, or a chain with only eMode rows reads as "0 found, $0 debt" while $230k sits below the line
+  // (gnosis on 1 Jan 2027: plain 0/$0, eMode 3/$230,954). The data already carries both (tools/atrisk.mjs).
+  // It stands after the sum for liquidators, because that sum covers the plain positions only.
+  $("riskStats").innerHTML = j.chains.map(c => { const m = cage(c); return '<div class="stat"><b>' + esc(c.plain) + '</b><span>' + esc(c.chain) + ': positions at risk found, ' + fmt(c.plainDebt) + ' debt, ~' + fmt(c.lossIfLiquidated) + ' would go to liquidators' + (c.emode ? '. Not in these numbers: ' + c.emode + ' eMode position' + (c.emode === 1 ? '' : 's') + ' with ' + fmt(c.emodeDebt) + ' debt' : '') + (m === null ? ' — snapshot age unknown, treat as history' : m > 24 * 60 ? ' — snapshot ' + Math.round(m / 60) + ' h old, treat as history' : '') + '</span></div>'; }).join("") + missing.map(n => '<div class="stat"><b>?</b><span>' + esc(n) + ': no snapshot for this chain — unknown, not zero</span></div>').join("");
   const rows = j.chains.flatMap(c => c.top.filter(r => !r.emode).map(r => ({ ...r, chain: c.chain }))).sort((a, b) => a.hf - b.hf).slice(0, 20);
   $("riskRows").innerHTML = rows.map(r => '<a href="?net=' + esc(r.chain) + '&address=' + esc(r.full) + '">' + esc(r.u) + '</a> · ' + esc(r.chain) + ' · health <b>' + r.hf.toFixed(3) + '</b> · debt ' + fmt(r.debt)).join("<br>");
   $("riskCard").hidden = false;
